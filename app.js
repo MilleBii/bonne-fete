@@ -35,6 +35,8 @@ function lesGens() {
 }
 
 const sorte = p => trouve(S.tri, p) || c.classer(p).sorte;
+// Un choix qui ne correspond plus à une date connue est ignoré.
+const dateChoisie = p => { const j = trouve(S.date, p); return j && Object.hasOwn(c.fetesDe(p.prenom, base).dates, j) ? j : undefined; };
 const neLe = p => trouve(S.nee, p) || p.naissance;
 const fermee = x => x.anniv ? S.faitA : S.fait;
 const laquelle = b => fetes().find(x => x.p === lesGens()[b.dataset.p] && !!x.anniv === (b.dataset.k === 'a'));
@@ -48,7 +50,7 @@ function fetes(auj = new Date()) {
   for (const p of lesGens()) {
     if (trouve(S.non, p) || sorte(p) !== 'proche') continue;
     if (neLe(p)) { const a = c.anniversaire(neLe(p), auj); r.push({ p, d: a.d, age: a.age, anniv: true }); }
-    const f = c.fetesDe(p.prenom, base), choisie = trouve(S.date, p), jours = Object.keys(f.dates);
+    const f = c.fetesDe(p.prenom, base), choisie = dateChoisie(p), jours = Object.keys(f.dates);
     if (choisie) r.push({ p, d: c.prochaine(choisie, auj) });
     else if (f.sur && jours.length === 1) r.push({ p, d: c.prochaine(jours[0], auj), saint: f.dates[jours[0]] });
     else if (f.sur && jours.length) {
@@ -141,7 +143,7 @@ function contacts() {
   ${o === 'atrier' && aTrier().length ? `<button class="plein" data-a="aller" data-v="trier">Trier un par un</button>` : ''}
   ${tous.length > 8 ? `<label for="cherche" style="margin-top:1rem">Chercher un nom</label><input type="search" id="cherche" value="${esc(filtre)}" autocomplete="off">` : ''}
   <ul class="liste" style="margin-top:1.2rem">${r.slice(0, 60).map(p => {
-    const x = Object.keys(c.fetesDe(p.prenom, base).dates), j = trouve(S.date, p) || (x.length === 1 && x[0]), k = rang(p), non = trouve(S.non, p), a = !trouve(S.tri, p) && c.classer(p).raison;
+    const x = Object.keys(c.fetesDe(p.prenom, base).dates), j = dateChoisie(p) || (x.length === 1 && x[0]), k = rang(p), non = trouve(S.non, p), a = !trouve(S.tri, p) && c.classer(p).raison;
     const an = neLe(p), deux = n => String(n).padStart(2, '0');
     return `<li><div><h3>${esc(p.nom)}</h3><span class="petit">${non ? 'Ne plus proposer' : j ? `Fête le ${enClair(j)}` : x.length ? 'Plusieurs dates possibles' : 'Pas de fête trouvée pour ce prénom'}${an ? `<br>Anniversaire le ${enClair(an.slice(-5))}` : ''}${a ? `<br>Classé ici : ${esc(a)}` : ''}</span></div>${vue.choix === k ? `<div class="large">${choixDates(p)}</div>`
       : vue.nait === k ? `<div class="large pile"><b>Quel jour est son anniversaire ?</b><select id="jour" aria-label="Jour"><option value="">Jour</option>${Array.from({ length: 31 }, (_, i) => `<option value="${deux(i + 1)}">${i + 1}</option>`).join('')}</select><select id="mois" aria-label="Mois"><option value="">Mois</option>${Array.from({ length: 12 }, (_, i) => `<option value="${deux(i + 1)}">${new Date(2028, i, 1).toLocaleDateString('fr-FR', { month: 'long' })}</option>`).join('')}</select><button class="plein" data-a="nee" data-p="${k}">Enregistrer</button></div>`

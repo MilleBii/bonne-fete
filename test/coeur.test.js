@@ -65,3 +65,10 @@ test('anniversaires', () => {
   const [g] = c.lireFichier('BEGIN:VCARD\nVERSION:3.0\nFN:Luc D\nBDAY:1950-03-04\nTEL:0639980001\nEND:VCARD'); assert.equal(g.naissance, '1950-03-04');
   assert.equal(c.lireFichier('First Name,Birthday,Phone 1 - Value\nLuc,--03-04,0639980001\n')[0].naissance, '03-04');
 });
+
+test('un saint n\'est proposé qu\'à une seule date', () => {
+  for (const [k, d] of Object.entries(base.majeurs)) { const s = Object.values(d).filter(Boolean); assert.equal(new Set(s).size, s.length, k); }
+  assert.deepEqual(Object.keys(c.fetesDe('Jean-Francois', base).dates), ['06-16']);
+  assert.deepEqual(Object.keys(c.fetesDe('Christophe', base).dates), ['08-21']);
+  assert.ok(Object.values(base.jours).every(j => j.length < 40));
+});

@@ -11,14 +11,24 @@ def cle(s):
     s = ''.join(c for c in s if not unicodedata.combining(c)).lower()
     return re.sub(r"[\s'’.\-]+", '-', s).strip('-')
 
+# Saints que Nominis inscrit à deux dates : fiche → (date gardée, date écartée).
+# On garde la date du calendrier français courant, ou celle que dit leur notice.
+DOUBLES = {
+    260: ('01-14', '12-15'), 1589: ('07-29', '06-04'), 662: ('02-18', '04-16'), 9847: ('06-16', '12-31'),
+    888: ('03-30', '04-27'), 10838: ('10-26', '04-09'), 1892: ('10-28', '11-21'), 974: ('04-14', '06-14'),
+    2006: ('10-12', '04-24'), 1532: ('07-19', '05-08'), 1181: ('05-19', '08-29'), 1614: ('08-03', '05-20'),
+    2092: ('10-28', '06-19'), 1357: ('06-20', '12-02'), 1600: ('07-12', '07-01'), 121: ('11-23', '07-02'),
+    1472: ('07-08', '12-08'), 9638: ('07-21', '12-17'), 1563: ('08-21', '07-25'), 8: ('11-05', '11-03'), 2: ('11-14', '11-15'),
+}
+
 def nom_du_saint(prenom, saints):
     # D'abord le saint dont le nom porte ce prénom ; à défaut, rien.
     for groupe in saints.values():
         if not isinstance(groupe, dict): continue
         for s in groupe.values():
             v = s.get('valeur') if isinstance(s, dict) else ''
-            if v and f'-{cle(prenom)}-' in f'-{cle(v)}-': return v
-    return ''
+            if v and f'-{cle(prenom)}-' in f'-{cle(v)}-': return v, int(s['id']), re.sub('<[^>]+>', '', s.get('resume') or '').strip()
+    return '', 0, ''
 
 src = sys.argv[1]
 dest = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data')
@@ -34,6 +44,22 @@ for f in sorted(glob.glob(os.path.join(src, 'n*.json'))):
         maj.setdefault(cle(n), {})[j] = nom_du_saint(n, r.get('saints') or {})
     for n in (p.get('derives') or {}):
         der.setdefault(cle(n), set()).add(j)
+def ecarter(dates):
+    """Dates en trop : la seconde date d'un saint dont la première est aussi présente."""
+    return {b for i, (a, b) in DOUBLES.items() if a in dates and b in dates and (not isinstance(dates, dict) or dates[b][1] in (0, i))}
+for k, d in maj.items():
+    for j in ecarter(d):
+        del d[j]
+        jours[j] = [n for n in jours[j] if cle(n) != k] or jours[j]
+    noms = [v[0] for v in d.values()]
+    fiches = {v[1] for v in d.values() if v[1] and noms.count(v[0]) > 1}
+    assert len(fiches) == sum(1 for v in d.values() if v[0] and noms.count(v[0]) > 1), f'{k} : un même saint à deux dates, compléter DOUBLES'
+    # Deux saints différents du même nom : on dit qui ils sont.
+    qui = {j: v[2].split(' (')[0] for j, v in d.items() if v[1] in fiches}
+    if len(set(qui.values())) < len(qui): # deux martyres : on ajoute l'année
+        qui = {j: q + re.sub(r'.*?(\d+)\)?$', r" vers l'an \1", d[j][2]) for j, q in qui.items()}
+    maj[k] = {j: f'{v[0]}, {qui[j][0].lower()}{qui[j][1:]}' if j in qui else v[0] for j, v in d.items()}
+der = {k: d - ecarter(d) for k, d in der.items()}
 # Variantes (Monica, Théo, Hugo…) : celles à plusieurs dates sont gardées aussi,
 # mais l'app ne les propose qu'une fois la date choisie dans « Mes contacts ».
 seuls = {k: sorted(v) for k, v in der.items() if k not in maj}
