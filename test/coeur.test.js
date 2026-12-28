@@ -77,5 +77,6 @@ test('une date est retenue d\'office pour chaque prénom', () => {
   for (const k of [...Object.keys(base.majeurs), ...Object.keys(base.variantes)]) { const f = c.fetesDe(k, base); assert.ok(f.usuelle in f.dates, k); }
   const d = { Grégoire: '09-03', Jean: '12-27', Catherine: '11-25', 'Marie-Claire': '08-11', 'Jean-Louis': '08-25', 'Anne-Marie': '07-26', Marie: '08-15', Xyzzy: '' };
   for (const [p, j] of Object.entries(d)) assert.equal(c.fetesDe(p, base).usuelle, j, p);
-  for (const n of new Set(Object.values(base.jours).flat())) assert.ok(base.ids[n] > 0, n);
+  assert.equal(base.saints['01-03']['Geneviève'], 355); assert.equal(base.saints['06-16']['Jean-François'], 9847);
+  for (const s of Object.values(base.saints)) for (const id of Object.values(s)) assert.ok(id > 0);
 });

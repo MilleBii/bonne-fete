@@ -6,7 +6,7 @@ if (rootProject.file('cle.properties').exists()) { cle = new Properties(); rootP
 android {
     namespace 'fr.bonnefete'
     compileSdk 35
-    defaultConfig { applicationId 'fr.bonnefete'; minSdk 26; targetSdk 34; versionCode 9; versionName '0.9' }
+    defaultConfig { applicationId 'fr.bonnefete'; minSdk 26; targetSdk 34; versionCode 10; versionName '0.10' }
     // La clé de signature reste hors du dépôt : android/cle.properties et le fichier .jks qu'il nomme.
     if (cle) {
         signingConfigs { publique { storeFile rootProject.file(cle.fichier); storePassword cle.motDePasse; keyAlias cle.alias; keyPassword cle.motDePasse } }

@@ -18,7 +18,7 @@ DOUBLES = {
     888: ('03-30', '04-27'), 10838: ('10-26', '04-09'), 1892: ('10-28', '11-21'), 974: ('04-14', '06-14'),
     2006: ('10-12', '04-24'), 1532: ('07-19', '05-08'), 1181: ('05-19', '08-29'), 1614: ('08-03', '05-20'),
     2092: ('10-28', '06-19'), 1357: ('06-20', '12-02'), 1600: ('07-12', '07-01'), 121: ('11-23', '07-02'),
-    1472: ('07-08', '12-08'), 9638: ('07-21', '12-17'), 1563: ('08-21', '07-25'), 8: ('11-05', '11-03'), 2: ('11-14', '11-15'),
+    5652: ('09-06', '02-08'), 1472: ('07-08', '12-08'), 9638: ('07-21', '12-17'), 1563: ('08-21', '07-25'), 8: ('11-05', '11-03'), 2: ('11-14', '11-15'),
 }
 
 def nom_du_saint(prenom, saints):
@@ -27,12 +27,12 @@ def nom_du_saint(prenom, saints):
         if not isinstance(groupe, dict): continue
         for s in groupe.values():
             v = s.get('valeur') if isinstance(s, dict) else ''
-            if v and f'-{cle(prenom)}-' in f'-{cle(v)}-': return v, int(s['id']), re.sub('<[^>]+>', '', s.get('resume') or '').strip()
+            if v and f'-{cle(prenom)}-' in f'-{cle(re.sub("[,()]", " ", v))}-': return v, int(s['id']), re.sub('<[^>]+>', '', s.get('resume') or '').strip()
     return '', 0, ''
 
 src = sys.argv[1]
 dest = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data')
-maj, der, jours, ids = {}, {}, {}, {}
+maj, der, jours, liens = {}, {}, {}, {}
 for f in sorted(glob.glob(os.path.join(src, 'n*.json'))):
     j = os.path.basename(f)[1:6]
     r = json.load(open(f, encoding='utf-8'))['response']
@@ -41,8 +41,8 @@ for f in sorted(glob.glob(os.path.join(src, 'n*.json'))):
     noms = list(m)
     jours[j] = noms
     for n in noms:
-        ids[n] = int(m[n]['id'])
-        maj.setdefault(cle(n), {})[j] = nom_du_saint(n, r.get('saints') or {})
+        maj.setdefault(cle(n), {})[j] = s = nom_du_saint(n, r.get('saints') or {})
+        if s[1]: liens.setdefault(j, {})[n] = s[1]  # fiche du saint de ce jour
     for n in (p.get('derives') or {}):
         der.setdefault(cle(n), set()).add(j)
 def ecarter(dates):
@@ -82,7 +82,7 @@ def parent(k, dates):
     return (usuel.get(m) or next(iter(maj[m]))) if m and pre(m) > 1 else dates[0]
 for k, d in seuls.items():
     if len(d) > 1 and k not in usuel: usuel[k] = parent(k, d)
-json.dump({'source': 'https://nominis.cef.fr', 'majeurs': maj, 'variantes': seuls, 'jours': jours, 'usuel': usuel, 'ids': ids},
+json.dump({'source': 'https://nominis.cef.fr', 'majeurs': maj, 'variantes': seuls, 'jours': jours, 'usuel': usuel, 'saints': liens},
           open(os.path.join(dest, 'prenoms.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 ev = {}
 for f in sorted(glob.glob(os.path.join(src, 'a*.json'))):

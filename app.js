@@ -24,6 +24,7 @@ const jour = (d, o = {}) => d.toLocaleDateString('fr-FR', { weekday: 'long', day
 const maj = t => t[0].toUpperCase() + t.slice(1);
 const enClair = mmjj => { const [m, j] = mmjj.split('-').map(Number); return new Date(2028, m - 1, j).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }).replace(/^1 /, '1er '); };
 const de = n => (/^[aeiouyh]/.test(c.cle(n)) ? "d'" : 'de ') + esc(n);
+const AVANCE = 1; // on ne souhaite pas plus d'un jour à l'avance
 const brut = n => (/^[aeiouyh]/.test(c.cle(n)) ? "d'" : 'de ') + n;
 /** Confie au téléphone les rappels de l'année : { 'AAAA-MM-JJ': { n, titre, texte } }. */
 function programmer() {
@@ -33,6 +34,11 @@ function programmer() {
   for (const [j, l] of Object.entries(jours)) jours[j] = l.length === 1 ? { n: 1, titre: `C'est ${l[0]}`, texte: 'Touchez ici pour envoyer un message.' }
     : { n: l.length, titre: `${l.length} messages à envoyer aujourd'hui`, texte: maj(l.join(', ')) + '.' };
   tel.programmer(JSON.stringify(jours));
+}
+/** La fiche Nominis du saint fêté ce jour-là ; s'il n'est pas identifié, leur page du jour. */
+function nominis(d, prenom) {
+  const id = base.saints[c.jourCle(d)]?.[prenom], [j, m, a] = [d.getDate(), d.getMonth() + 1, d.getFullYear()];
+  return 'https://nominis.cef.fr/contenus/' + (id ? `saint/${id}/${encodeURIComponent(prenom)}` : `fetes/${j}/${m}/${a}/${j}-${encodeURIComponent(maj(d.toLocaleDateString('fr-FR', { month: 'long' })))}-${a}`) + '.html';
 }
 const quand = n => n === 0 ? "Aujourd'hui" : n === 1 ? 'Demain' : n === -1 ? 'Hier' : n < 0 ? `Il y a ${-n} jours` : n < 7 ? `Dans ${n} jours` : '';
 
@@ -50,9 +56,7 @@ function lesGens() {
 }
 
 const sorte = p => trouve(S.tri, p) || c.classer(p).sorte;
-// Un choix qui ne correspond plus à une date connue est ignoré.
-const dateChoisie = p => { const j = trouve(S.date, p); return j && Object.hasOwn(c.fetesDe(p.prenom, base).dates, j) ? j : undefined; };
-const saFete = p => dateChoisie(p) || c.fetesDe(p.prenom, base).usuelle;
+const saFete = p => trouve(S.date, p) || c.fetesDe(p.prenom, base).usuelle;
 const neLe = p => trouve(S.nee, p) || p.naissance;
 const fermee = x => x.anniv ? S.faitA : S.fait;
 const laquelle = b => fetes().find(x => x.p === lesGens()[b.dataset.p] && !!x.anniv === (b.dataset.k === 'a'));
@@ -76,10 +80,27 @@ function fetes(auj = new Date(), pro = false) {
 }
 const rang = p => lesGens().indexOf(p);
 
-function choixDates(p) {
-  const f = c.fetesDe(p.prenom, base).dates;
-  return `<div class="pile">${Object.keys(f).sort().map(j => `<button data-a="date" data-p="${rang(p)}" data-j="${j}">Le ${enClair(j)}${f[j] ? `, ${esc(f[j])}` : ''}</button>`).join('')}
-  <button data-a="laisser">Ne rien changer</button></div>`;
+const bouton = (p, j, t) => `<button data-a="date" data-p="${rang(p)}" data-j="${j}">${t}</button>`;
+/** Les saints dont le prénom commence par le mot cherché, puis ceux dont le nom le contient. */
+function saints(mot) {
+  const q = c.cle(mot); if (q.length < 2) return [];
+  const r = [];
+  for (const [j, noms] of Object.entries(base.jours)) for (const n of noms) {
+    const s = base.majeurs[c.cle(n)]?.[j]; if (s === undefined) continue;
+    const rangs = c.cle(n) === q ? 0 : c.cle(n).startsWith(q) ? 1 : `-${c.cle(s)}`.includes('-' + q) ? 2 : 9;
+    if (rangs < 9) r.push({ j, n, s, o: rangs });
+  }
+  if (!r.some(x => x.o < 2)) for (const [j, s] of Object.entries(c.fetesDe(mot, base).dates)) r.push({ j, n: mot.trim(), s, o: 0 });
+  return r.sort((a, b) => a.o - b.o || a.n.localeCompare(b.n) || a.j.localeCompare(b.j)).slice(0, 12);
+}
+const listeSaints = p => { const l = saints(vue.mot || ''); return l.map(x => bouton(p, x.j, `${esc(x.n)}, le ${enClair(x.j)}${x.s && c.cle(x.s) !== 'saint-' + c.cle(x.n) && c.cle(x.s) !== 'sainte-' + c.cle(x.n) ? `<br>${esc(x.s)}` : ''}`)).join('') || (c.cle(vue.mot || '').length > 1 ? '<p>Je ne trouve pas ce saint. Vous pouvez choisir la date plus bas.</p>' : ''); };
+function saint() {
+  const p = lesGens()[vue.p], j = saFete(p), f = c.fetesDe(p.prenom, base).dates, autres = Object.keys(f).filter(x => x !== j).sort(), deux = n => String(n).padStart(2, '0');
+  return `<section class="bande"><button data-a="laisser">← Retour</button><h2 style="margin-top:1.2rem">Quel est le saint ${de(p.nom)} ?</h2>
+  <p>${j ? `Pour l'instant, sa fête est le <b>${enClair(j)}</b>${f[j] ? `, ${esc(f[j])}` : ''}.` : "L'application ne connaît pas de fête pour ce prénom."}</p>
+  ${autres.length ? `<div class="pile" style="margin-bottom:1.4rem"><b>Ce prénom est aussi fêté :</b>${autres.map(x => bouton(p, x, `Le ${enClair(x)}${f[x] ? `, ${esc(f[x])}` : ''}`)).join('')}</div>` : ''}
+  <div class="pile"><div><label for="mot">Écrivez le nom du saint</label><input type="search" id="mot" value="${esc(vue.mot)}" autocomplete="off"></div><div class="pile" id="trouves">${listeSaints(p)}</div></div></section>
+  <section class="bande teinte"><h2>Ou choisissez la date</h2><div class="pile"><select id="jour" aria-label="Jour"><option value="">Jour</option>${Array.from({ length: 31 }, (_, i) => `<option value="${deux(i + 1)}">${i + 1}</option>`).join('')}</select><select id="mois" aria-label="Mois"><option value="">Mois</option>${Array.from({ length: 12 }, (_, i) => `<option value="${deux(i + 1)}">${new Date(2028, i, 1).toLocaleDateString('fr-FR', { month: 'long' })}</option>`).join('')}</select><button class="plein" data-a="datelibre" data-p="${vue.p}">Enregistrer cette date</button></div></section>`;
 }
 
 function accueil() {
@@ -93,13 +114,13 @@ function accueil() {
   return `${S.gens ? '' : `<div class="exemple"><p><b>Ces personnes sont des exemples.</b><br>Dans l'application Android, vos contacts arrivent tout seuls.</p><button class="bouton" data-a="aller" data-v="contacts">Ajouter mes proches</button></div>`}
   <section class="haut"><div class="ephemeride"><div class="bloc"><div class="mois">${esc(maj(page.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })))}</div>
     <div class="semaine">${esc(maj(page.toLocaleDateString('fr-FR', { weekday: 'long' })))}</div><div class="chiffre">${page.getDate()}</div>
-    <div class="saints">${noms.length ? 'On fête les<b>' + noms.slice(0, 4).map(n => `<a href="https://nominis.cef.fr/contenus/prenom/${base.ids[n]}/${encodeURIComponent(n)}.html" target="_blank" rel="noopener">${esc(n)}</a>`).join('') + '</b>' : 'Pas de prénom fêté'}</div></div>
+    <div class="saints">${noms.length ? 'On fête les<b>' + noms.slice(0, 4).map(n => `<a href="${nominis(page, n)}" target="_blank" rel="noopener">${esc(n)}</a>`).join('') + '</b>' : 'Pas de prénom fêté'}</div></div>
     <div class="tourne"><button data-a="tourner" data-n="-1" ${pas <= -31 ? 'disabled' : ''}>← Avant</button><button data-a="tourner" data-n="1" ${pas >= 365 ? 'disabled' : ''}>Après →</button>${pas ? '<button class="retour" data-a="tourner" data-n="0">Revenir à aujourd\'hui</button>' : ''}<button class="retour" data-a="mois" data-m="${(page.getFullYear() - auj.getFullYear()) * 12 + page.getMonth() - auj.getMonth()}">Voir tout le mois</button></div></div>
   <div>${ici.length ? ici.map(x => `<div class="proche">${`<h2>C'est ${x.anniv ? "l'anniversaire" : 'la fête'} ${de(x.p.nom)}</h2>${etiquette(x.p)}${x.age ? `<p>${x.age} ans</p>` : ''}${x.fait ? `<p><b>✓ C'est souhaité</b></p><button data-a="pasfait" data-k="${x.anniv ? 'a' : 'f'}" data-p="${rang(x.p)}">Annuler</button>`
-      : pas < -3 ? '<p>Cette date est passée.</p>' : `<div class="rang"><button class="plein" data-a="ecrire" data-k="${x.anniv ? 'a' : 'f'}" data-p="${rang(x.p)}">Lui souhaiter ${x.anniv ? 'son anniversaire' : 'sa fête'}</button><button data-a="non" data-p="${rang(x.p)}">Ne plus me proposer</button>${sorte(x.p) === 'atrier' ? `<button data-a="ranger" data-s="proche" data-p="${rang(x.p)}">C'est un proche</button><button data-a="ranger" data-s="pro" data-p="${rang(x.p)}">C'est le travail</button>` : ''}</div>`}`}</div>`).join('')
+      : pas < -3 ? '<p>Cette date est passée.</p>' : `${pas > AVANCE ? `<p>${quand(pas) || `Dans ${pas} jours`}. Vous pourrez lui écrire à partir de la veille.</p>` : ''}<div class="rang">${pas > AVANCE ? '' : `<button class="plein" data-a="ecrire" data-k="${x.anniv ? 'a' : 'f'}" data-p="${rang(x.p)}">Lui souhaiter ${x.anniv ? 'son anniversaire' : 'sa fête'}</button>`}${sorte(x.p) === 'atrier' ? `<button data-a="ranger" data-s="proche" data-p="${rang(x.p)}">C'est un proche</button><button data-a="ranger" data-s="pro" data-p="${rang(x.p)}">C'est le travail</button>` : ''}${x.anniv ? '' : `<button data-a="choisir" data-p="${rang(x.p)}">Ce n'est pas le bon saint</button>`}<button data-a="non" data-p="${rang(x.p)}">Ne plus me proposer</button></div>`}`}</div>`).join('')
     : `<h2>Aucun de vos contacts n'est fêté ${pas ? 'ce jour-là' : "aujourd'hui"}.</h2>${suite.length && !pas ? `<p>${suite[0].anniv ? 'Le prochain anniversaire' : 'La prochaine fête'} : ${esc(suite[0].p.prenom)}, ${esc(jour(suite[0].d))}.</p>` : ''}`}</div></section>
   ${reste ? `<section class="bande teinte"><h2>${reste > 1 ? `${reste} contacts à trier` : 'Un contact à trier'}</h2><p>Dites lesquels sont du travail, pour ne plus les voir dans le calendrier.</p><div class="rang"><button class="plein" data-a="aller" data-v="trier">Trier mes contacts</button></div></section>` : ''}
-  <section class="bande"><h2>Fêtes et anniversaires à venir</h2>${liste.length ? `<ul class="liste">${montre.map(x => `<li><div><span class="quand">${[quand(x.n), jour(x.d)].filter(Boolean).map((t, i) => esc(i ? t : maj(t))).join(', ')}</span><h3>${esc(x.p.nom)}</h3>${etiquette(x.p)}${x.anniv ? `<span class="petit anniv">Anniversaire${x.age ? `, ${x.age} ans` : ''}</span>` : `<span class="petit">${x.saint ? `Fête, ${esc(x.saint)}` : 'Fête'}</span>`}</div>${x.fait ? `<span class="fait">✓ C'est souhaité</span>` : `<button data-a="ecrire" data-k="${x.anniv ? 'a' : 'f'}" data-p="${rang(x.p)}">${x.n < 0 ? 'Souhaiter en retard' : 'Préparer le message'}</button>`}</li>`).join('')}</ul>
+  <section class="bande"><h2>Fêtes et anniversaires à venir</h2>${liste.length ? `<ul class="liste">${montre.map(x => `<li><div><span class="quand">${[quand(x.n), jour(x.d)].filter(Boolean).map((t, i) => esc(i ? t : maj(t))).join(', ')}</span><h3>${esc(x.p.nom)}</h3>${etiquette(x.p)}${x.anniv ? `<span class="petit anniv">Anniversaire${x.age ? `, ${x.age} ans` : ''}</span>` : `<span class="petit">${x.saint ? `Fête, ${esc(x.saint)}` : 'Fête'}</span>`}</div>${x.fait ? `<span class="fait">✓ C'est souhaité</span>` : x.n > AVANCE ? `<button data-a="jour" data-n="${x.n}">Voir ce jour</button>` : `<button data-a="ecrire" data-k="${x.anniv ? 'a' : 'f'}" data-p="${rang(x.p)}">${x.n < 0 ? 'Souhaiter en retard' : 'Préparer le message'}</button>`}</li>`).join('')}</ul>
     ${liste.length > montre.length ? `<button data-a="tout">Voir toute l'année (${liste.length})</button>` : ''}` : `<p>Rien pour l'instant parmi vos contacts.</p>`}</section>
   <section class="bande teinte"><div class="rang"><button class="plein" data-a="aller" data-v="contacts">Mes contacts</button></div></section>`;
 }
@@ -172,11 +193,10 @@ function contacts() {
   ${o === 'atrier' && aTrier().length ? `<button class="plein" data-a="aller" data-v="trier">Trier un par un</button>` : ''}
   ${tous.length > 8 ? `<label for="cherche" style="margin-top:1rem">Chercher un nom</label><input type="search" id="cherche" value="${esc(filtre)}" autocomplete="off">` : ''}
   <ul class="liste" style="margin-top:1.2rem">${r.slice(0, 60).map(p => {
-    const y = c.fetesDe(p.prenom, base).dates, x = Object.keys(y), j = saFete(p), k = rang(p), non = trouve(S.non, p), a = !trouve(S.tri, p) && c.classer(p).raison;
+    const y = c.fetesDe(p.prenom, base).dates, j = saFete(p), k = rang(p), non = trouve(S.non, p), a = !trouve(S.tri, p) && c.classer(p).raison;
     const an = neLe(p), deux = n => String(n).padStart(2, '0');
-    return `<li><div><h3>${esc(p.nom)}</h3><span class="petit">${non ? 'Ne plus proposer' : j ? `Fête le ${enClair(j)}${y[j] ? `, ${esc(y[j])}` : ''}` : 'Pas de fête trouvée pour ce prénom'}${an ? `<br>Anniversaire le ${enClair(an.slice(-5))}` : ''}${a ? `<br>Classé ici : ${esc(a)}` : ''}</span></div>${vue.choix === k ? `<div class="large">${choixDates(p)}</div>`
-      : vue.nait === k ? `<div class="large pile"><b>Quel jour est son anniversaire ?</b><select id="jour" aria-label="Jour"><option value="">Jour</option>${Array.from({ length: 31 }, (_, i) => `<option value="${deux(i + 1)}">${i + 1}</option>`).join('')}</select><select id="mois" aria-label="Mois"><option value="">Mois</option>${Array.from({ length: 12 }, (_, i) => `<option value="${deux(i + 1)}">${new Date(2028, i, 1).toLocaleDateString('fr-FR', { month: 'long' })}</option>`).join('')}</select><button class="plein" data-a="nee" data-p="${k}">Enregistrer</button></div>`
-      : `<div class="pile">${non ? `<button data-a="oui" data-p="${k}">Proposer à nouveau</button>` : o === 'proche' && x.length > 1 ? `<button data-a="choisir" data-p="${k}">Changer la date de sa fête</button>` : ''}
+    return `<li><div><h3>${esc(p.nom)}</h3><span class="petit">${non ? 'Ne plus proposer' : j ? `Fête le ${enClair(j)}${y[j] ? `, ${esc(y[j])}` : ''}` : 'Pas de fête trouvée pour ce prénom'}${an ? `<br>Anniversaire le ${enClair(an.slice(-5))}` : ''}${a ? `<br>Classé ici : ${esc(a)}` : ''}</span></div>${vue.nait === k ? `<div class="large pile"><b>Quel jour est son anniversaire ?</b><select id="jour" aria-label="Jour"><option value="">Jour</option>${Array.from({ length: 31 }, (_, i) => `<option value="${deux(i + 1)}">${i + 1}</option>`).join('')}</select><select id="mois" aria-label="Mois"><option value="">Mois</option>${Array.from({ length: 12 }, (_, i) => `<option value="${deux(i + 1)}">${new Date(2028, i, 1).toLocaleDateString('fr-FR', { month: 'long' })}</option>`).join('')}</select><button class="plein" data-a="nee" data-p="${k}">Enregistrer</button></div>`
+      : `<div class="pile">${non ? `<button data-a="oui" data-p="${k}">Proposer à nouveau</button>` : o !== 'pro' ? `<button data-a="choisir" data-p="${k}">${j ? "Ce n'est pas le bon saint" : 'Choisir son saint'}</button>` : ''}
       ${o === 'proche' && !non ? `<button data-a="naitre" data-p="${k}">${an ? "Changer l'anniversaire" : 'Ajouter son anniversaire'}</button>` : ''}
       ${o !== 'proche' ? `<button data-a="ranger" data-s="proche" data-p="${k}">C'est un proche</button>` : ''}${o !== 'pro' ? `<button data-a="ranger" data-s="pro" data-p="${k}">C'est le travail</button>` : ''}
       ${S.gens && p.ajout ? `<button data-a="retirer" data-p="${k}">Retirer de la liste</button>` : ''}</div>`}</li>`; }).join('') || `<li>${filtre ? 'Personne ne porte ce nom ici.' : 'Personne ici.'}</li>`}</ul>
@@ -191,7 +211,7 @@ function contacts() {
 }
 
 function dessiner(haut) {
-  page.innerHTML = { accueil, mois, ecrire, contacts, trier }[vue.nom]();
+  page.innerHTML = { accueil, saint, mois, ecrire, contacts, trier }[vue.nom]();
   envois();
   document.documentElement.classList.toggle('gros', S.gros);
   $('#taille').textContent = S.gros ? 'Texte normal' : 'Texte plus gros';
@@ -219,7 +239,7 @@ function bilan() {
 window.contactsRecus = liste => {
   const premier = !S.gens; acces = 'ok';
   // Pas de mise à jour au milieu d'un message, du tri ou d'une saisie.
-  if (S.gens && (vue.nom === 'ecrire' || vue.nom === 'trier' || document.activeElement?.matches('input,select') || vue.nait !== undefined && S.gens && vue.nom === 'contacts')) return;
+  if (S.gens && (['ecrire', 'trier', 'saint'].includes(vue.nom) || document.activeElement?.matches('input,select') || vue.nait !== undefined && S.gens && vue.nom === 'contacts')) return;
   const l = typeof liste === 'string' ? JSON.parse(liste) : liste;
   S.gens = c.ranger([...anciens().filter(g => g.ajout), ...l]); garder();
   if (base) dessiner();
@@ -227,7 +247,9 @@ window.contactsRecus = liste => {
 };
 window.contactsRefuses = () => { acces = 'refus'; if (base) dessiner(); };
 window.programmer = programmer;
-window.retour = () => { if (vue.nom === 'accueil' && !vue.pas) return false; vue = { nom: 'accueil' }; dessiner(true); return true; };
+window.retour = () => {
+  if (vue.nom === 'saint') { actions.laisser(); return true; }
+  if (vue.nom === 'accueil' && !vue.pas) return false; vue = { nom: 'accueil' }; dessiner(true); return true; };
 
 let anime = false;
 function tourner(n) {
@@ -264,7 +286,7 @@ const actions = {
   tourner: b => tourner(+b.dataset.n),
   mois: b => { const deja = vue.nom === 'mois'; vue = { nom: 'mois', m: Math.max(0, Math.min(12, +b.dataset.m)) }; dessiner(!deja); },
   jour: b => { vue = { nom: 'accueil', pas: Math.max(-31, Math.min(365, +b.dataset.n)) }; dessiner(true); },
-  retirer: (b, p) => { const avant = S.gens; S.gens = avant.filter(g => g !== p); delete vue.choix; garder(); dessiner(); dire(`Retiré de la liste : ${p.nom}.`, () => { S.gens = avant; }); },
+  retirer: (b, p) => { const avant = S.gens; S.gens = avant.filter(g => g !== p); garder(); dessiner(); dire(`Retiré de la liste : ${p.nom}.`, () => { S.gens = avant; }); },
   aller: b => { vue = { nom: b.dataset.v }; dessiner(true); },
   tout: () => { vue.tout = true; dessiner(); },
   ecrire: (b, p) => { vue = { nom: 'ecrire', p: rang(p), anniv: b.dataset.k === 'a' }; dessiner(true); },
@@ -272,13 +294,14 @@ const actions = {
     pose(T, p, a); garder(); vue = { nom: 'accueil' }; dessiner(true); dire(`C'est noté pour ${p.prenom}.`, () => pose(T, p, avant)); },
   naitre: (b, p) => { vue.nait = rang(p); dessiner(); },
   nee: (b, p) => { const j = c.naissance(`${$('#mois').value}-${$('#jour').value}`); if (!j) return dire('Choisissez le jour et le mois.');
-    const avant = trouve(S.nee, p); pose(S.nee, p, j); delete vue.nait; garder(); dessiner(); dire(`Anniversaire de ${p.prenom} : le ${enClair(j)}.`, () => pose(S.nee, p, avant)); },
+    const avant = trouve(S.nee, p); pose(S.nee, p, j); delete vue.nait; garder(); dessiner(); dire(`Anniversaire ${brut(p.prenom)} : le ${enClair(j)}.`, () => pose(S.nee, p, avant)); },
   pasfait: (b, p) => { pose(b.dataset.k === 'a' ? S.faitA : S.fait, p); garder(); dessiner(); },
   non: (b, p) => { pose(S.non, p, 1); garder(); if (vue.nom === 'ecrire') vue = { nom: 'accueil' }; dessiner(); dire(`${p.nom} ne sera plus proposé.`, () => pose(S.non, p)); },
   oui: (b, p) => { pose(S.non, p); garder(); dessiner(); },
-  choisir: (b, p) => { vue.choix = rang(p); dessiner(); },
-  date: (b, p) => { const avant = trouve(S.date, p); pose(S.date, p, b.dataset.j); delete vue.choix; garder(); dessiner(); dire(`Fête de ${p.prenom} : le ${enClair(b.dataset.j)}.`, () => pose(S.date, p, avant)); },
-  laisser: () => { delete vue.choix; dessiner(); },
+  choisir: (b, p) => { vue = { nom: 'saint', p: rang(p), avant: vue }; dessiner(true); },
+  date: (b, p) => { const avant = trouve(S.date, p); pose(S.date, p, b.dataset.j); garder(); vue = vue.avant; dessiner(true); dire(`Fête ${brut(p.prenom)} : le ${enClair(b.dataset.j)}.`, () => pose(S.date, p, avant)); },
+  datelibre: (b, p) => { const j = c.naissance(`${$('#mois').value}-${$('#jour').value}`); if (!j) return dire('Choisissez le jour et le mois.'); b.dataset.j = j; actions.date(b, p); },
+  laisser: () => { vue = vue.avant; dessiner(true); },
   copier: async () => { if (tel) { tel.copier(vue.texte); return dire('Message copié. Collez-le où vous voulez.'); } try { await navigator.clipboard.writeText(vue.texte); dire('Message copié. Collez-le où vous voulez.'); } catch { $('#texte').select(); dire('Le message est sélectionné. Choisissez « Copier ».'); } },
   telephone: async () => { try { const r = await navigator.contacts.select(['name', 'tel', 'email'], { multiple: true });
     if (r.length) charger(c.ranger([...anciens(), ...r.map(x => ({ prenom: '', nom: x.name?.[0] || '', tels: x.tel || [], mails: x.email || [] }))])); } catch { dire("Le téléphone n'a pas ouvert les contacts. Essayez avec un fichier."); } },
@@ -293,6 +316,7 @@ $('#taille').addEventListener('click', () => { S.gros = !S.gros; garder(); dessi
 document.addEventListener('input', e => {
   if (e.target.id === 'texte') { vue.texte = e.target.value; vue.modifie = true; envois(); }
   if (e.target.id === 'prenom' || e.target.id === 'tel') vue[e.target.id] = e.target.value;
+  if (e.target.id === 'mot') { vue.mot = e.target.value; $('#trouves').innerHTML = listeSaints(lesGens()[vue.p]); }
   if (e.target.id === 'cherche') { filtre = e.target.value; const q = e.target.selectionStart; dessiner(); const i = $('#cherche'); i.focus(); i.setSelectionRange(q, q); }
 });
 document.addEventListener('change', async e => {
