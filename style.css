@@ -76,3 +76,4 @@ body:has(#avis:not(:empty)){padding-bottom:10rem}
 .legende{display:flex;flex-wrap:wrap;gap:.3rem 1.2rem;margin:0;padding:.7rem .8rem .9rem;max-width:none}.legende span{display:flex;align-items:center;gap:.5rem}
 .pion{width:1.3rem;height:1.3rem;border-radius:6px;border:3px solid transparent;flex:none}
 .tourne.large{max-width:none}.tourne.large button{padding-inline:.4rem}
+.sonsaint{margin:0 0 1rem}.sonsaint a{display:inline-block;padding:.5rem 0;font-weight:700}.haut .sonsaint a{color:#fff}

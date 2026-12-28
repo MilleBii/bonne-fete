@@ -8,7 +8,7 @@ const LIEN_APP = 'https://millebii.github.io/bonne-fete/installer.html';
 const PUB = `\n\nMessage préparé avec l'application Bonne fête :\n${LIEN_APP}`;
 const tel = window.Telephone; // présent seulement dans l'application Android
 let acces = tel ? 'lecture' : '';
-const S = Object.assign({ gens: null, tri: {}, nee: {}, faitA: {}, non: {}, date: {}, fait: {}, gros: false, evangile: true, pub: true }, lire());
+const S = Object.assign({ gens: null, tri: {}, nee: {}, faitA: {}, non: {}, date: {}, saint: {}, fait: {}, gros: false, evangile: true, nominis: true, pub: true }, lire());
 let base, evangiles, vue = { nom: 'accueil' }, filtre = '', annuler = null, minuterie;
 
 let aProgrammer;
@@ -39,6 +39,24 @@ function programmer() {
 function nominis(d, prenom) {
   const id = base.saints[c.jourCle(d)]?.[prenom], [j, m, a] = [d.getDate(), d.getMonth() + 1, d.getFullYear()];
   return 'https://nominis.cef.fr/contenus/' + (id ? `saint/${id}/${encodeURIComponent(prenom)}` : `fetes/${j}/${m}/${a}/${j}-${encodeURIComponent(maj(d.toLocaleDateString('fr-FR', { month: 'long' })))}-${a}`) + '.html';
+}
+/** Le saint de cette personne : celui choisi à la main, sinon celui de son prénom à cette date. */
+function sonSaint(p, j = saFete(p)) {
+  const n = trouve(S.date, p) === j && trouve(S.saint, p);
+  return n ? { nom: n, saint: base.majeurs[c.cle(n)]?.[j] || '' } : c.saintDe(p.prenom, j, base);
+}
+const nomme = s => s.saint || s.nom;
+function lienSaint(p, d) {
+  const s = sonSaint(p, c.jourCle(d)), autre = s && c.cle(s.nom) !== c.cle(p.prenom);
+  return `<p class="sonsaint">${autre ? `${esc(p.prenom)} se fête avec ${esc(s.nom)}.<br>` : ''}<a href="${nominis(d, s?.nom)}" target="_blank" rel="noopener">Voir ${s ? esc(nomme(s)) : `les saints du ${enClair(c.jourCle(d))}`} sur Nominis</a></p>`;
+}
+/** Ce qu'on peut ajouter au message, dans l'ordre. */
+function ajouts(p, x) {
+  const o = {}, s = x && sonSaint(p), ref = x && evangiles[c.dateCle(x.d)];
+  if (s && base.saints[saFete(p)]?.[s.nom]) o.nominis = `\n\n${nomme(s)} :\n${nominis(x.d, s.nom)}`;
+  if (ref) o.evangile = c.message(p.prenom, ref).slice(c.message(p.prenom).length);
+  if (LIEN_APP) o.pub = PUB;
+  return o;
 }
 const quand = n => n === 0 ? "Aujourd'hui" : n === 1 ? 'Demain' : n === -1 ? 'Hier' : n < 0 ? `Il y a ${-n} jours` : n < 7 ? `Dans ${n} jours` : '';
 
@@ -80,7 +98,7 @@ function fetes(auj = new Date(), pro = false) {
 }
 const rang = p => lesGens().indexOf(p);
 
-const bouton = (p, j, t) => `<button data-a="date" data-p="${rang(p)}" data-j="${j}">${t}</button>`;
+const bouton = (p, j, t, n = '') => `<button data-a="date" data-n="${esc(n)}" data-p="${rang(p)}" data-j="${j}">${t}</button>`;
 /** Les saints dont le prénom commence par le mot cherché, puis ceux dont le nom le contient. */
 function saints(mot) {
   const q = c.cle(mot); if (q.length < 2) return [];
@@ -93,7 +111,7 @@ function saints(mot) {
   if (!r.some(x => x.o < 2)) for (const [j, s] of Object.entries(c.fetesDe(mot, base).dates)) r.push({ j, n: mot.trim(), s, o: 0 });
   return r.sort((a, b) => a.o - b.o || a.n.localeCompare(b.n) || a.j.localeCompare(b.j)).slice(0, 12);
 }
-const listeSaints = p => { const l = saints(vue.mot || ''); return l.map(x => bouton(p, x.j, `${esc(x.n)}, le ${enClair(x.j)}${x.s && c.cle(x.s) !== 'saint-' + c.cle(x.n) && c.cle(x.s) !== 'sainte-' + c.cle(x.n) ? `<br>${esc(x.s)}` : ''}`)).join('') || (c.cle(vue.mot || '').length > 1 ? '<p>Je ne trouve pas ce saint. Vous pouvez choisir la date plus bas.</p>' : ''); };
+const listeSaints = p => { const l = saints(vue.mot || ''); return l.map(x => bouton(p, x.j, `${esc(x.n)}, le ${enClair(x.j)}${x.s && c.cle(x.s) !== 'saint-' + c.cle(x.n) && c.cle(x.s) !== 'sainte-' + c.cle(x.n) ? `<br>${esc(x.s)}` : ''}`, x.n)).join('') || (c.cle(vue.mot || '').length > 1 ? '<p>Je ne trouve pas ce saint. Vous pouvez choisir la date plus bas.</p>' : ''); };
 function saint() {
   const p = lesGens()[vue.p], j = saFete(p), f = c.fetesDe(p.prenom, base).dates, autres = Object.keys(f).filter(x => x !== j).sort(), deux = n => String(n).padStart(2, '0');
   return `<section class="bande"><button data-a="laisser">← Retour</button><h2 style="margin-top:1.2rem">Quel est le saint ${de(p.nom)} ?</h2>
@@ -116,7 +134,7 @@ function accueil() {
     <div class="semaine">${esc(maj(page.toLocaleDateString('fr-FR', { weekday: 'long' })))}</div><div class="chiffre">${page.getDate()}</div>
     <div class="saints">${noms.length ? 'On fête les<b>' + noms.slice(0, 4).map(n => `<a href="${nominis(page, n)}" target="_blank" rel="noopener">${esc(n)}</a>`).join('') + '</b>' : 'Pas de prénom fêté'}</div></div>
     <div class="tourne"><button data-a="tourner" data-n="-1" ${pas <= -31 ? 'disabled' : ''}>← Avant</button><button data-a="tourner" data-n="1" ${pas >= 365 ? 'disabled' : ''}>Après →</button>${pas ? '<button class="retour" data-a="tourner" data-n="0">Revenir à aujourd\'hui</button>' : ''}<button class="retour" data-a="mois" data-m="${(page.getFullYear() - auj.getFullYear()) * 12 + page.getMonth() - auj.getMonth()}">Voir tout le mois</button></div></div>
-  <div>${ici.length ? ici.map(x => `<div class="proche">${`<h2>C'est ${x.anniv ? "l'anniversaire" : 'la fête'} ${de(x.p.nom)}</h2>${etiquette(x.p)}${x.age ? `<p>${x.age} ans</p>` : ''}${x.fait ? `<p><b>✓ C'est souhaité</b></p><button data-a="pasfait" data-k="${x.anniv ? 'a' : 'f'}" data-p="${rang(x.p)}">Annuler</button>`
+  <div>${ici.length ? ici.map(x => `<div class="proche">${`<h2>C'est ${x.anniv ? "l'anniversaire" : 'la fête'} ${de(x.p.nom)}</h2>${etiquette(x.p)}${x.anniv ? '' : lienSaint(x.p, x.d)}${x.age ? `<p>${x.age} ans</p>` : ''}${x.fait ? `<p><b>✓ C'est souhaité</b></p><button data-a="pasfait" data-k="${x.anniv ? 'a' : 'f'}" data-p="${rang(x.p)}">Annuler</button>`
       : pas < -3 ? '<p>Cette date est passée.</p>' : `${pas > AVANCE ? `<p>${quand(pas) || `Dans ${pas} jours`}. Vous pourrez lui écrire à partir de la veille.</p>` : ''}<div class="rang">${pas > AVANCE ? '' : `<button class="plein" data-a="ecrire" data-k="${x.anniv ? 'a' : 'f'}" data-p="${rang(x.p)}">Lui souhaiter ${x.anniv ? 'son anniversaire' : 'sa fête'}</button>`}${sorte(x.p) === 'atrier' ? `<button data-a="ranger" data-s="proche" data-p="${rang(x.p)}">C'est un proche</button><button data-a="ranger" data-s="pro" data-p="${rang(x.p)}">C'est le travail</button>` : ''}${x.anniv ? '' : `<button data-a="choisir" data-p="${rang(x.p)}">Ce n'est pas le bon saint</button>`}<button data-a="non" data-p="${rang(x.p)}">Ne plus me proposer</button></div>`}`}</div>`).join('')
     : `<h2>Aucun de vos contacts n'est fêté ${pas ? 'ce jour-là' : "aujourd'hui"}.</h2>${suite.length && !pas ? `<p>${suite[0].anniv ? 'Le prochain anniversaire' : 'La prochaine fête'} : ${esc(suite[0].p.prenom)}, ${esc(jour(suite[0].d))}.</p>` : ''}`}</div></section>
   ${reste ? `<section class="bande teinte"><h2>${reste > 1 ? `${reste} contacts à trier` : 'Un contact à trier'}</h2><p>Dites lesquels sont du travail, pour ne plus les voir dans le calendrier.</p><div class="rang"><button class="plein" data-a="aller" data-v="trier">Trier mes contacts</button></div></section>` : ''}
@@ -143,15 +161,14 @@ function mois() {
 }
 
 function ecrire() {
-  const p = lesGens()[vue.p], x = fetes().find(f => f.p === p && !!f.anniv === !!vue.anniv), ref = !vue.anniv && x && evangiles[c.dateCle(x.d)];
-  if (vue.texte === undefined) vue.texte = vue.anniv ? `Joyeux anniversaire ${p.prenom} !` : c.message(p.prenom, S.evangile ? ref : '');
-  if (LIEN_APP && S.pub && !vue.pubMise) vue.texte += PUB;
-  vue.pubMise = true;
+  const p = lesGens()[vue.p], x = fetes().find(f => f.p === p && !!f.anniv === !!vue.anniv), plus = ajouts(p, !vue.anniv && x);
+  if (vue.texte === undefined) vue.texte = vue.anniv ? `Joyeux anniversaire ${p.prenom} !` : c.message(p.prenom);
+  if (!vue.complet) for (const k in plus) if (S[k]) vue.texte += plus[k];
+  vue.complet = true;
   const tel = p.tels[vue.t || 0];
   return `<section class="bande"><button data-a="aller" data-v="accueil">← Retour</button><h2 style="margin-top:1.2rem">Souhaiter ${vue.anniv ? 'son anniversaire' : 'sa fête'} à ${esc(p.nom)}</h2>
   <div class="message"><div><label for="texte">1. Relisez le message. Vous pouvez le changer.</label><textarea id="texte">${esc(vue.texte)}</textarea>
-    ${ref ? `<label class="coche"><input type="checkbox" id="evangile" ${S.evangile ? 'checked' : ''}> Ajouter l'évangile du jour</label>` : ''}
-    ${LIEN_APP ? `<label class="coche"><input type="checkbox" id="pub" ${S.pub ? 'checked' : ''}> Faire connaître l'application</label>` : ''}</div>
+    ${[['nominis', 'Ajouter le lien vers son saint'], ['evangile', "Ajouter l'évangile du jour"], ['pub', "Faire connaître l'application"]].filter(([k]) => plus[k]).map(([k, t]) => `<label class="coche"><input type="checkbox" id="${k}" ${S[k] ? 'checked' : ''}> ${t}</label>`).join('')}</div>
   <div class="pile"><label style="margin:0" for="${p.tels.length > 1 ? 'numero' : 'texte'}">2. Choisissez comment l'envoyer.</label>
     ${p.tels.length > 1 ? `<select id="numero">${p.tels.map((n, i) => `<option value="${i}" ${i == (vue.t || 0) ? 'selected' : ''}>${esc(c.lisible(n))}</option>`).join('')}</select>` : ''}
     <div class="pile" id="envois"></div>
@@ -227,7 +244,7 @@ function dire(t, defaire) {
 const anciens = () => (S.gens || []).map(g => ({ ...g, tels: g.tels.map(t => '+' + t) }));
 function charger(gens) {
   if (!gens.length) return dire("Je n'ai trouvé aucun contact dans ce fichier. Il doit se terminer par .vcf ou .csv.");
-  if (!S.gens) Object.assign(S, { tri: {}, nee: {}, faitA: {}, non: {}, date: {}, fait: {} }); // on oublie les choix faits sur les exemples
+  if (!S.gens) Object.assign(S, { tri: {}, nee: {}, faitA: {}, non: {}, date: {}, saint: {}, fait: {} }); // on oublie les choix faits sur les exemples
   S.gens = c.ranger([...anciens().filter(g => g.ajout), ...gens.map(g => ({ ...g, tels: g.tels.map(t => '+' + t) }))]); filtre = ''; vue = { nom: 'accueil' }; garder(); dessiner(true);
   bilan();
 }
@@ -269,7 +286,7 @@ document.addEventListener('submit', e => {
   const nom = $('#prenom').value.trim(), tel = $('#tel').value.trim();
   if (!nom) return dire('Écrivez son prénom.');
   if (tel && !c.numero(tel)) return dire("Ce numéro n'a pas l'air complet. Vérifiez-le.");
-  if (!S.gens) Object.assign(S, { gens: [], tri: {}, nee: {}, faitA: {}, non: {}, date: {}, fait: {} });
+  if (!S.gens) Object.assign(S, { gens: [], tri: {}, nee: {}, faitA: {}, non: {}, date: {}, saint: {}, fait: {} });
   S.gens = c.ranger([...anciens(), { prenom: nom.split(/\s+/)[0], nom, tels: tel ? [tel] : [], mails: [], ajout: true }]);
   garder(); vue = { nom: 'contacts', ajoute: true }; filtre = ''; dessiner();
   const j = c.fetesDe(nom.split(/\s+/)[0], base).usuelle;
@@ -299,14 +316,14 @@ const actions = {
   non: (b, p) => { pose(S.non, p, 1); garder(); if (vue.nom === 'ecrire') vue = { nom: 'accueil' }; dessiner(); dire(`${p.nom} ne sera plus proposé.`, () => pose(S.non, p)); },
   oui: (b, p) => { pose(S.non, p); garder(); dessiner(); },
   choisir: (b, p) => { vue = { nom: 'saint', p: rang(p), avant: vue }; dessiner(true); },
-  date: (b, p) => { const avant = trouve(S.date, p); pose(S.date, p, b.dataset.j); garder(); vue = vue.avant; dessiner(true); dire(`Fête ${brut(p.prenom)} : le ${enClair(b.dataset.j)}.`, () => pose(S.date, p, avant)); },
+  date: (b, p) => { const avant = trouve(S.date, p), saint = trouve(S.saint, p); pose(S.date, p, b.dataset.j); pose(S.saint, p, base.jours[b.dataset.j]?.includes(b.dataset.n) ? b.dataset.n : undefined); garder(); vue = vue.avant; dessiner(true); dire(`Fête ${brut(p.prenom)} : le ${enClair(b.dataset.j)}.`, () => { pose(S.date, p, avant); pose(S.saint, p, saint); }); },
   datelibre: (b, p) => { const j = c.naissance(`${$('#mois').value}-${$('#jour').value}`); if (!j) return dire('Choisissez le jour et le mois.'); b.dataset.j = j; actions.date(b, p); },
   laisser: () => { vue = vue.avant; dessiner(true); },
   copier: async () => { if (tel) { tel.copier(vue.texte); return dire('Message copié. Collez-le où vous voulez.'); } try { await navigator.clipboard.writeText(vue.texte); dire('Message copié. Collez-le où vous voulez.'); } catch { $('#texte').select(); dire('Le message est sélectionné. Choisissez « Copier ».'); } },
   telephone: async () => { try { const r = await navigator.contacts.select(['name', 'tel', 'email'], { multiple: true });
     if (r.length) charger(c.ranger([...anciens(), ...r.map(x => ({ prenom: '', nom: x.name?.[0] || '', tels: x.tel || [], mails: x.email || [] }))])); } catch { dire("Le téléphone n'a pas ouvert les contacts. Essayez avec un fichier."); } },
   demande: () => { vue.efface = true; dessiner(); }, garder: () => { vue.efface = false; dessiner(); },
-  effacer: () => { passes.clear(); try { localStorage.removeItem(CLE); } catch {} Object.assign(S, { gens: null, tri: {}, nee: {}, faitA: {}, non: {}, date: {}, fait: {} }); exemples = null; vue = { nom: 'accueil' }; dessiner(true); dire('Tout est effacé de cet appareil.'); tel?.lire(); },
+  effacer: () => { passes.clear(); try { localStorage.removeItem(CLE); } catch {} Object.assign(S, { gens: null, tri: {}, nee: {}, faitA: {}, non: {}, date: {}, saint: {}, fait: {} }); exemples = null; vue = { nom: 'accueil' }; dessiner(true); dire('Tout est effacé de cet appareil.'); tel?.lire(); },
   annuler: () => { annuler?.(); avis.textContent = ''; garder(); dessiner(); }, fermer: () => { avis.textContent = ''; },
 };
 document.addEventListener('click', e => {
@@ -321,13 +338,14 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', async e => {
   if (e.target.id === 'numero') { vue.t = +e.target.value; dessiner(); }
-  if (e.target.id === 'evangile' || e.target.id === 'pub') {
+  if (['nominis', 'evangile', 'pub'].includes(e.target.id)) {
+    const p = lesGens()[vue.p], plus = ajouts(p, !vue.anniv && fetes().find(f => f.p === p && !f.anniv)), la = {};
     S[e.target.id] = e.target.checked; garder();
-    const p = lesGens()[vue.p], x = !vue.anniv && fetes().find(f => f.p === p && !f.anniv);
-    const suite = x ? c.message(p.prenom, evangiles[c.dateCle(x.d)]).slice(c.message(p.prenom).length) : '';
-    let t = vue.texte.replace(PUB, ''); // le lien de l'app reste toujours en dernier
-    if (e.target.id === 'evangile') t = S.evangile ? t.trimEnd() + suite : t.replace(suite, '');
-    vue.texte = LIEN_APP && S.pub ? t.trimEnd() + PUB : t; dessiner();
+    // On retire les ajouts restés intacts puis on les remet dans l'ordre ; le texte de la personne ne bouge pas.
+    for (const k in plus) { la[k] = vue.texte.includes(plus[k]); vue.texte = vue.texte.replace(plus[k], ''); }
+    la[e.target.id] = e.target.checked;
+    vue.texte = vue.texte.trimEnd(); for (const k in plus) if (la[k]) vue.texte += plus[k];
+    dessiner();
   }
   if (e.target.id === 'fichier' && e.target.files[0]) {
     try { const o = await e.target.files[0].arrayBuffer(); let t;

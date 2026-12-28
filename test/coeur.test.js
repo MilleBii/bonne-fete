@@ -80,3 +80,10 @@ test('une date est retenue d\'office pour chaque prénom', () => {
   assert.equal(base.saints['01-03']['Geneviève'], 355); assert.equal(base.saints['06-16']['Jean-François'], 9847);
   for (const s of Object.values(base.saints)) for (const id of Object.values(s)) assert.ok(id > 0);
 });
+
+test('le saint que suit un prénom', () => {
+  assert.deepEqual(c.saintDe('Nina', '01-14', base), { nom: 'Nino', saint: 'Sainte Nino' });
+  assert.equal(c.saintDe('Eddy', '01-05', base).nom, 'Edouard'); assert.equal(c.saintDe('Jean-Louis', c.fetesDe('Jean-Louis', base).usuelle, base).nom, 'Louis');
+  assert.equal(c.saintDe('Nina', '05-05', base), null);
+  for (const k of [...Object.keys(base.majeurs), ...Object.keys(base.variantes)]) assert.ok(c.saintDe(k, c.fetesDe(k, base).usuelle, base), k);
+});

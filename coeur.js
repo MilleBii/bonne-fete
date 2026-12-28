@@ -22,7 +22,7 @@ export const lisible = n => /^33\d{9}$/.test(n)
 const a = (o, k) => Object.hasOwn(o, k);
 /** Les fêtes d'un prénom : { usuelle: 'MM-JJ' retenue d'office, dates: { 'MM-JJ': 'Saint …' } } */
 export function fetesDe(prenom, base) {
-  const seule = k => a(base.majeurs, k) ? base.majeurs[k] : a(base.variantes, k) ? Object.fromEntries(base.variantes[k].map(j => [j, ''])) : null;
+  const seule = k => a(base.majeurs, k) ? base.majeurs[k] : a(base.variantes, k) ? Object.fromEntries(Object.keys(base.variantes[k]).map(j => [j, ''])) : null;
   const usuelle = k => a(base.usuel, k) ? base.usuel[k] : Object.keys(seule(k))[0];
   const entier = cle(prenom);
   if (seule(entier)) return { usuelle: usuelle(entier), dates: seule(entier) };
@@ -30,6 +30,16 @@ export function fetesDe(prenom, base) {
   const parties = entier.split('-').filter(p => p.length > 2 && !PARTICULES.has(p) && seule(p));
   if (!parties.length) return { usuelle: '', dates: {} };
   return { usuelle: usuelle(parties.findLast(p => p !== 'marie') || 'marie'), dates: Object.assign({}, ...parties.map(seule)) };
+}
+
+/** Le saint que suit ce prénom à cette date : Nina, le 14 janvier → { nom: 'Nino', saint: 'Sainte Nino' }. */
+export function saintDe(prenom, jour, base) {
+  const entier = cle(prenom), parties = entier.split('-').filter(p => p.length > 2 && !PARTICULES.has(p)).reverse();
+  for (const k of [entier, ...parties.filter(p => p !== 'marie'), ...parties.filter(p => p === 'marie')]) {
+    const nom = a(base.majeurs, k) && a(base.majeurs[k], jour) ? base.jours[jour].find(n => cle(n) === k) : a(base.variantes, k) && base.variantes[k][jour];
+    if (nom) return { nom, saint: base.majeurs[cle(nom)]?.[jour] || '' };
+  }
+  return null;
 }
 
 const qp = t => {

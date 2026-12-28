@@ -1,13 +1,15 @@
 """Construit data/prenoms.json et data/evangiles.json.
 
-Usage : python tools/construire-donnees.py <dossier-des-réponses>
+Usage : python tools/construire-donnees.py <dossier-des-réponses> <dossier-des-pages>
 Le dossier contient nMM-JJ.json (nominis.cef.fr/json/nominis.php?jour=&mois=&annee=)
 et aAAAA-MM-JJ.json (api.aelf.org/v1/messes/AAAA-MM-JJ/france).
+Le second contient MM-JJ.html (nominis.cef.fr/contenus/fetes/J/M/2028/x.html) pour les jours à plusieurs
+prénoms : seules ces pages disent de quel prénom vient une variante (Nina de Nino).
 """
-import glob, json, os, re, sys, unicodedata
+import glob, html, json, os, re, sys, unicodedata
 
 def cle(s):
-    s = unicodedata.normalize('NFD', s.replace('œ', 'oe').replace('Œ', 'oe').replace('æ', 'ae'))
+    s = unicodedata.normalize('NFD', html.unescape(s).replace('œ', 'oe').replace('Œ', 'oe').replace('æ', 'ae'))
     s = ''.join(c for c in s if not unicodedata.combining(c)).lower()
     return re.sub(r"[\s'’.\-]+", '-', s).strip('-')
 
@@ -30,7 +32,17 @@ def nom_du_saint(prenom, saints):
             if v and f'-{cle(prenom)}-' in f'-{cle(re.sub("[,()]", " ", v))}-': return v, int(s['id']), re.sub('<[^>]+>', '', s.get('resume') or '').strip()
     return '', 0, ''
 
-src = sys.argv[1]
+def familles(j, majeurs):
+    # variante → prénom principal, pour ce jour
+    t = open(os.path.join(pages, j + '.html'), encoding='utf-8').read()
+    r = {}
+    for bloc in re.split(r'class="list-group-item list-group-item-action" >', t)[1:]:
+        nom = html.unescape(re.search(r'<h5>(.*?)</h5>', bloc, re.S)[1]).split(' (')[0].strip()  # « Nino (pour les églises d'Orient) »
+        if nom not in majeurs: continue
+        for v in re.findall(r'<a class="sexe[^"]*" href="/contenus/prenom/[^"]*">([^<]*)</a>', bloc): r.setdefault(cle(html.unescape(v)), nom)
+    return r
+
+src, pages = sys.argv[1:3]
 dest = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data')
 maj, der, jours, liens = {}, {}, {}, {}
 for f in sorted(glob.glob(os.path.join(src, 'n*.json'))):
@@ -43,8 +55,10 @@ for f in sorted(glob.glob(os.path.join(src, 'n*.json'))):
     for n in noms:
         maj.setdefault(cle(n), {})[j] = s = nom_du_saint(n, r.get('saints') or {})
         if s[1]: liens.setdefault(j, {})[n] = s[1]  # fiche du saint de ce jour
-    for n in (p.get('derives') or {}):
-        der.setdefault(cle(n), set()).add(j)
+    derives = p.get('derives') or {}
+    f = familles(j, m) if derives and len(noms) > 1 else {}
+    for n in derives:
+        der.setdefault(cle(n), {})[j] = noms[0] if len(noms) == 1 else f.get(cle(n), '')
 def ecarter(dates):
     """Dates en trop : la seconde date d'un saint dont la première est aussi présente."""
     return {b for i, (a, b) in DOUBLES.items() if a in dates and b in dates and (not isinstance(dates, dict) or dates[b][1] in (0, i))}
@@ -60,9 +74,10 @@ for k, d in maj.items():
     if len(set(qui.values())) < len(qui): # deux martyres : on ajoute l'année
         qui = {j: q + re.sub(r'.*?(\d+)\)?$', r" vers l'an \1", d[j][2]) for j, q in qui.items()}
     maj[k] = {j: f'{v[0]}, {qui[j][0].lower()}{qui[j][1:]}' if j in qui else v[0] for j, v in d.items()}
-der = {k: d - ecarter(d) for k, d in der.items()}
+der = {k: {j: d[j] for j in sorted(d.keys() - ecarter(set(d)))} for k, d in der.items()}
+assert all(n for d in der.values() for n in d.values()), 'variante sans prénom principal'
 # Variantes (Monica, Théo, Hugo…)
-seuls = {k: sorted(v) for k, v in der.items() if k not in maj}
+seuls = {k: v for k, v in der.items() if k not in maj}
 # Une seule date retenue d'office pour chaque prénom qui en a plusieurs.
 usuel = {}
 for l in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'dates-usuelles.txt'), encoding='utf-8'):
@@ -73,7 +88,11 @@ for l in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'dates-us
             usuel[n] = j
 for k, d in maj.items(): assert len(d) == 1 or k in usuel, f'{k} : compléter dates-usuelles.txt'
 def parent(k, dates):
-    # La variante suit le prénom dont elle a les dates, le plus ressemblant d'abord.
+    # La variante suit le prénom dont elle vient ; s'il y en a plusieurs, celui dont elle a les dates, le plus ressemblant d'abord.
+    noms, dates = {cle(n) for n in dates.values() if n}, list(dates)
+    if len(noms) == 1:
+        m = maj[noms.pop()]; u = usuel.get(next(k for k in maj if maj[k] is m)) or next(iter(m))
+        if u in dates: return u
     pre = lambda m: len(os.path.commonprefix([k, m]))
     memes = [m for m in maj if set(maj[m]) == set(dates)]
     if memes: return usuel[max(memes, key=pre)]
