@@ -8,8 +8,10 @@ let acces = tel ? 'lecture' : '';
 const S = Object.assign({ gens: null, tri: {}, nee: {}, faitA: {}, non: {}, date: {}, fait: {}, gros: false, evangile: true }, lire());
 let base, evangiles, vue = { nom: 'accueil' }, filtre = '', annuler = null, minuterie;
 
+let aProgrammer;
 function lire() { try { return JSON.parse(localStorage.getItem(CLE)) || {}; } catch { return {}; } }
 function garder() {
+  clearTimeout(aProgrammer); aProgrammer = setTimeout(programmer, 100);
   if (S.gens === null) return; // les exemples ne sont pas enregistrés
   try { localStorage.setItem(CLE, JSON.stringify(S)); } catch { dire("Attention : ce navigateur n'enregistre pas vos choix."); }
 }
@@ -19,6 +21,16 @@ const jour = (d, o = {}) => d.toLocaleDateString('fr-FR', { weekday: 'long', day
 const maj = t => t[0].toUpperCase() + t.slice(1);
 const enClair = mmjj => { const [m, j] = mmjj.split('-').map(Number); return new Date(2028, m - 1, j).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }).replace(/^1 /, '1er '); };
 const de = n => (/^[aeiouyh]/.test(c.cle(n)) ? "d'" : 'de ') + esc(n);
+const brut = n => (/^[aeiouyh]/.test(c.cle(n)) ? "d'" : 'de ') + n;
+/** Confie au téléphone les rappels de l'année : { 'AAAA-MM-JJ': { n, titre, texte } }. */
+function programmer() {
+  if (!tel?.programmer || !base) return;
+  const jours = {};
+  for (const x of fetes()) if (x.n >= 0 && !x.fait) (jours[c.dateCle(x.d)] ??= []).push((x.anniv ? "l'anniversaire " : 'la fête ') + brut(x.p.nom));
+  for (const [j, l] of Object.entries(jours)) jours[j] = l.length === 1 ? { n: 1, titre: `C'est ${l[0]}`, texte: 'Touchez ici pour envoyer un message.' }
+    : { n: l.length, titre: `${l.length} messages à envoyer aujourd'hui`, texte: maj(l.join(', ')) + '.' };
+  tel.programmer(JSON.stringify(jours));
+}
 const quand = n => n === 0 ? "Aujourd'hui" : n === 1 ? 'Demain' : n === -1 ? 'Hier' : n < 0 ? `Il y a ${-n} jours` : n < 7 ? `Dans ${n} jours` : '';
 
 let exemples;
@@ -148,6 +160,7 @@ function contacts() {
   <details ${vue.ajoute ? 'open' : ''}><summary>Ajouter quelqu'un à la main</summary><form class="pile" id="ajout" autocomplete="off"><div><label for="prenom">Son prénom</label><input id="prenom" type="text" value="${esc(vue.prenom)}" autocapitalize="words" required></div>
     <div><label for="tel">Son numéro de téléphone</label><input id="tel" type="tel" value="${esc(vue.tel)}"></div><button class="plein">Ajouter</button></form></details>
   ${tel ? '' : `<details><summary>J'ai un fichier de contacts</summary>${peutChoisir() ? `<button data-a="telephone">Choisir dans mon téléphone</button>` : ''}<label style="position:relative"><input type="file" id="fichier" accept=".vcf,.csv,text/vcard,text/x-vcard,text/csv"><span class="bouton">Ouvrir le fichier (.vcf ou .csv)</span></label></details>`}
+  ${tel?.rappels ? tel.rappels() ? '<p>Le téléphone vous prévient à 9 heures les jours de fête et d\'anniversaire.</p>' : '<p>Les rappels sont désactivés.</p><button data-a="activer">Activer les rappels</button>' : ''}
   <p class="petit">Vos contacts restent sur cet appareil. Rien n'est envoyé ailleurs.<br>Prénoms et saints : <a href="https://nominis.cef.fr" target="_blank" rel="noopener">nominis.cef.fr</a></p>
   ${S.gens ? (vue.efface ? `<h3 style="margin:1rem 0">Effacer tous vos choix ?</h3><div class="rang"><button class="plein" data-a="effacer">Oui, tout effacer</button><button data-a="garder">Non, garder</button></div>` : `<button data-a="demande">Tout effacer de cet appareil</button>`) : ''}</section>`;
 }
@@ -188,6 +201,7 @@ window.contactsRecus = liste => {
   if (premier && base) bilan();
 };
 window.contactsRefuses = () => { acces = 'refus'; if (base) dessiner(); };
+window.programmer = programmer;
 window.retour = () => { if (vue.nom === 'accueil' && !vue.pas) return false; vue = { nom: 'accueil' }; dessiner(true); return true; };
 
 let anime = false;
@@ -217,6 +231,7 @@ document.addEventListener('submit', e => {
 
 const actions = {
   autoriser: () => tel.autoriser(),
+  activer: () => tel.activerRappels(),
   onglet: b => { vue = { nom: 'contacts', onglet: b.dataset.s }; filtre = ''; dessiner(); },
   passer: (b, p) => { passes.add(p.cles[0]); dessiner(); },
   ranger: (b, p) => { const avant = trouve(S.tri, p), n = vue.triees || 0, v = b.dataset.s; pose(S.tri, p, v); if (vue.nom === 'trier') vue.triees = n + 1; garder(); dessiner();

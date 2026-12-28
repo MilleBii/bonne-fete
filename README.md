@@ -6,6 +6,7 @@ Souhaiter leur fête et leur anniversaire à ses proches. Pensé pour des person
 - Elle sépare les proches du travail (favoris, groupes, société, adresse e-mail, métier dans le nom) et demande seulement quand elle ne sait pas. Tout classement se change.
 - L'éphéméride montre qui est fêté, et se feuillette jour par jour.
 - Quand un prénom a plusieurs saints, la date la plus courante est retenue (`tools/dates-usuelles.txt`) et se change dans « Mes contacts ».
+- Le téléphone prévient à 9 h les jours de fête ou d'anniversaire (notification et pastille), même application fermée. La liste est recalculée à chaque ouverture.
 - Le message est prêt, modifiable, et part par WhatsApp, SMS ou e-mail.
 
 **Vie privée** : les contacts et les choix restent dans le navigateur (`localStorage`). Rien n'est envoyé à un serveur. L'application Android n'a même pas la permission d'accéder à Internet.
@@ -34,7 +35,7 @@ cd android
 | --- | --- |
 | `coeur.js` | Lecture des contacts, prénoms, numéros, dates, message. Sans navigateur, testé. |
 | `app.js` | Écrans et choix de l'utilisateur |
-| `android/` | Lecture du carnet (`Carnet.java`) et ouverture de WhatsApp, SMS… (`Accueil.java`) |
+| `android/` | Lecture du carnet (`Carnet.java`) et ouverture de WhatsApp, SMS… (`Accueil.java`), notification et pastille (`Rappel.java`) |
 | `data/` | Prénoms (Nominis) et références d'évangile (AELF), produits par `tools/construire-donnees.py` |
 
 ## Avant une ouverture au public
@@ -42,6 +43,5 @@ cd android
 - **Nominis** : `data/prenoms.json` recopie leur calendrier. Demander l'accord du CEF, ou passer à leur API avec un cache. Le lien de retour vers nominis.cef.fr est obligatoire dans tous les cas.
 - **Évangiles** : les références s'arrêtent au 30 octobre 2027. Au-delà, le message part sans évangile.
 - **Play Store** : remplir la déclaration sur l'accès aux contacts et une page de confidentialité.
-- Pas encore de rappel automatique le jour d'une fête ou d'un anniversaire.
 
 Origine : étude et spec de l'issue `MilleBii/bible4me#253`.

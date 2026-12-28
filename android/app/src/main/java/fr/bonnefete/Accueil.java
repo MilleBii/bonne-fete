@@ -2,12 +2,14 @@ package fr.bonnefete;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.NotificationManager;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.webkit.JavascriptInterface;
@@ -88,11 +90,24 @@ public class Accueil extends Activity {
             try { js = "contactsRecus(" + Carnet.lire(getContentResolver()) + ")"; }
             catch (Exception e) { js = "contactsRefuses()"; }
             String fini = js;
-            runOnUiThread(() -> vue.evaluateJavascript(fini, null));
+            runOnUiThread(() -> { vue.evaluateJavascript(fini, null); demanderRappels(); });
         }).start();
     }
 
+    /** Une seule fois, après les contacts : Android 13 et plus demande l'accord pour les notifications. */
+    private void demanderRappels() {
+        android.content.SharedPreferences p = getSharedPreferences("app", MODE_PRIVATE);
+        if (Build.VERSION.SDK_INT < 33 || p.getBoolean("rappels", false) || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return;
+        p.edit().putBoolean("rappels", true).apply();
+        requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 2);
+    }
+
     private class Pont {
+        @JavascriptInterface public void programmer(String jours) { Rappel.programmer(Accueil.this, jours); }
+        @JavascriptInterface public boolean rappels() { return getSystemService(NotificationManager.class).areNotificationsEnabled(); }
+        @JavascriptInterface public void activerRappels() {
+            runOnUiThread(() -> startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())));
+        }
         @JavascriptInterface public void lire() {
             runOnUiThread(() -> {
                 prete = true;
@@ -115,11 +130,15 @@ public class Accueil extends Activity {
     }
 
     @Override public void onRequestPermissionsResult(int code, String[] noms, int[] reponses) {
+        if (code == 2) { vue.evaluateJavascript("programmer()", null); return; }
         if (permis()) envoyer(); else vue.evaluateJavascript("contactsRefuses()", null);
     }
 
     /** Un contact ajouté dans le téléphone apparaît au retour dans l'application. */
     @Override protected void onRestart() { super.onRestart(); if (prete && permis()) envoyer(); }
+
+    /** Ouverture par la notification : on revient au calendrier du jour. */
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); if (i.getBooleanExtra("rappel", false)) vue.evaluateJavascript("window.retour && retour()", null); }
 
     @Override public void onBackPressed() {
         vue.evaluateJavascript("window.retour ? retour() : false", r -> { if (!"true".equals(r)) finish(); });
