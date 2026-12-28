@@ -8,7 +8,7 @@ const LIEN_APP = 'https://millebii.github.io/bonne-fete/installer.html';
 const PUB = `\n\nMessage préparé avec l'application Bonne fête :\n${LIEN_APP}`;
 const tel = window.Telephone; // présent seulement dans l'application Android
 let acces = tel ? 'lecture' : '';
-const S = Object.assign({ gens: null, tri: {}, nee: {}, faitA: {}, non: {}, date: {}, saint: {}, fait: {}, gros: false, evangile: true, nominis: true, pub: true }, lire());
+const S = Object.assign({ gens: null, tri: {}, nee: {}, faitA: {}, non: {}, date: {}, saint: {}, fait: {}, gros: false, evangile: true, nominis: true }, lire());
 let base, evangiles, vue = { nom: 'accueil' }, filtre = '', annuler = null, minuterie;
 
 let aProgrammer;
@@ -71,6 +71,8 @@ function lienSaint(p, d) {
   const s = sonSaint(p, c.jourCle(d)), autre = s && c.cle(s.nom) !== c.cle(petit(p));
   return `<p class="sonsaint">${autre ? `${esc(petit(p))} se fête avec ${esc(s.nom)}.<br>` : ''}<a href="${nominis(d, s?.nom)}" target="_blank" rel="noopener">Voir ${s && base.saints[c.jourCle(d)]?.[s.nom] ? esc(nomme(s)) : `les saints du ${enClair(c.jourCle(d))}`} sur Nominis</a></p>`;
 }
+// Le lien de l'application se choisit message par message : il n'est jamais coché d'avance.
+const coche = k => k === 'pub' ? !!vue.pub : S[k];
 /** Ce qu'on peut ajouter au message, dans l'ordre. */
 function ajouts(p, x) {
   const o = {}, s = x && sonSaint(p), ref = x && evangiles[c.dateCle(x.d)];
@@ -201,12 +203,12 @@ function mois() {
 function ecrire() {
   const p = lesGens()[vue.p], x = fetes().find(f => f.p === p && !!f.anniv === !!vue.anniv), plus = ajouts(p, !vue.anniv && x);
   if (vue.texte === undefined) vue.texte = vue.anniv ? `Joyeux anniversaire ${petit(p)} !` : c.message(petit(p));
-  if (!vue.complet) for (const k in plus) if (S[k]) vue.texte += plus[k];
+  if (!vue.complet) for (const k in plus) if (coche(k)) vue.texte += plus[k];
   vue.complet = true;
   const tel = p.tels[vue.t || 0];
   return `<section class="bande"><button data-a="aller" data-v="accueil">← Retour</button><h2 style="margin-top:1.2rem">Souhaiter ${vue.anniv ? 'son anniversaire' : 'sa fête'} à ${esc(p.nom)}</h2>
   <div class="message"><div><label for="texte">1. Relisez le message. Vous pouvez le changer.</label><textarea id="texte">${esc(vue.texte)}</textarea>
-    ${[['nominis', 'Ajouter le lien vers son saint (Nominis)'], ['evangile', "Ajouter l'évangile du jour"], ['pub', "Faire connaître l'application"]].filter(([k]) => plus[k]).map(([k, t]) => `<label class="coche"><input type="checkbox" id="${k}" ${S[k] ? 'checked' : ''}> ${t}</label>`).join('')}</div>
+    ${[['nominis', 'Ajouter le lien vers son saint (Nominis)'], ['evangile', "Ajouter l'évangile du jour"], ['pub', "Faire connaître l'application"]].filter(([k]) => plus[k]).map(([k, t]) => `<label class="coche"><input type="checkbox" id="${k}" ${coche(k) ? 'checked' : ''}> ${t}</label>`).join('')}</div>
   <div class="pile"><label style="margin:0" for="${p.tels.length > 1 ? 'numero' : 'texte'}">2. Choisissez comment l'envoyer.</label>
     ${p.tels.length > 1 ? `<select id="numero">${p.tels.map((n, i) => `<option value="${i}" ${i == (vue.t || 0) ? 'selected' : ''}>${esc(c.lisible(n))}</option>`).join('')}</select>` : ''}
     <div class="pile" id="envois"></div>
@@ -381,7 +383,7 @@ document.addEventListener('change', async e => {
   if (e.target.id === 'numero') { vue.t = +e.target.value; dessiner(); }
   if (['nominis', 'evangile', 'pub'].includes(e.target.id)) {
     const p = lesGens()[vue.p], plus = ajouts(p, !vue.anniv && fetes().find(f => f.p === p && !f.anniv)), la = {};
-    S[e.target.id] = e.target.checked; garder();
+    if (e.target.id === 'pub') vue.pub = e.target.checked; else { S[e.target.id] = e.target.checked; garder(); }
     // On retire les ajouts restés intacts puis on les remet dans l'ordre ; le texte de la personne ne bouge pas.
     for (const k in plus) { la[k] = vue.texte.includes(plus[k]); vue.texte = vue.texte.replace(plus[k], ''); }
     la[e.target.id] = e.target.checked;

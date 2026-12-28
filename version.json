@@ -1,6 +1,6 @@
 {
- "code": 14,
- "nom": "0.14",
- "notes": "L'application se met à jour toute seule.",
- "sha256": "6037962da8297eefc47f6a6801adf6599004d173d8fe195181ad0f98ac908ed9"
+ "code": 15,
+ "nom": "0.15",
+ "notes": "Le lien vers l'application n'est plus coché d'avance dans les messages.",
+ "sha256": "126089b7531e1871f4f16677b4e6eb143fb713f6c190a5704bdaa5ca5cbbb8aa"
 }
