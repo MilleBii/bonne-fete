@@ -1,9 +1,9 @@
 # Bonne fête
 
-Souhaiter leur fête à ses proches, à partir de son fichier de contacts. Pensé pour des personnes âgées : gros caractères, boutons écrits en toutes lettres, une question à la fois.
+Souhaiter leur fête à ses proches, avec un éphéméride. Pensé pour des personnes âgées : gros caractères, boutons écrits en toutes lettres, une question à la fois.
 
-- On charge un fichier `.vcf` ou `.csv` (ou on choisit dans le téléphone, avec Chrome sur Android).
-- L'éphéméride montre qui est fêté aujourd'hui, puis les prochaines fêtes.
+- On ajoute un proche avec son prénom et son numéro (ou on choisit dans le téléphone, avec Chrome sur Android, une fois l'app hébergée). Un fichier `.vcf` ou `.csv` marche aussi.
+- L'éphéméride montre qui est fêté, et se feuillette jour par jour.
 - Le message est prêt, modifiable, et part par WhatsApp, SMS ou e-mail.
 
 **Vie privée** : les contacts et les choix restent dans le navigateur (`localStorage`). Rien n'est envoyé à un serveur.
