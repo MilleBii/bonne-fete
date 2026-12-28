@@ -1,0 +1,127 @@
+package fr.bonnefete;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Bundle;
+import android.provider.Settings;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Toast;
+import java.io.IOException;
+import java.io.InputStream;
+
+/** Montre les écrans du site, embarqués dans l'application, et leur donne les contacts du téléphone. */
+public class Accueil extends Activity {
+    private static final String HOTE = "bonnefete.invalid";
+    private WebView vue;
+    private boolean prete, demande;
+
+    @Override protected void onCreate(Bundle etat) {
+        super.onCreate(etat);
+        vue = new WebView(this);
+        vue.getSettings().setJavaScriptEnabled(true);
+        vue.getSettings().setDomStorageEnabled(true);
+        vue.getSettings().setAllowFileAccess(false);
+        vue.getSettings().setAllowContentAccess(false);
+        vue.addJavascriptInterface(new Pont(), "Telephone");
+        vue.setWebViewClient(new WebViewClient() {
+            @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+                return HOTE.equals(r.getUrl().getHost()) ? fichier(r.getUrl().getPath()) : null;
+            }
+            @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                if (HOTE.equals(r.getUrl().getHost())) return false;
+                ouvrir(r.getUrl());
+                return true;
+            }
+        });
+        setContentView(vue);
+        vue.loadUrl("https://" + HOTE + "/index.html");
+    }
+
+    private WebResourceResponse fichier(String chemin) {
+        try {
+            InputStream f = getAssets().open("site" + chemin);
+            String ext = chemin.substring(chemin.lastIndexOf('.') + 1);
+            String type;
+            switch (ext) {
+                case "html": type = "text/html"; break;
+                case "css": type = "text/css"; break;
+                case "js": type = "text/javascript"; break;
+                case "svg": type = "image/svg+xml"; break;
+                case "woff2": type = "font/woff2"; break;
+                default: type = "application/json";
+            }
+            return new WebResourceResponse(type, "woff2".equals(ext) ? null : "utf-8", f);
+        } catch (IOException e) {
+            return new WebResourceResponse("text/plain", "utf-8", 404, "Absent", null, null);
+        }
+    }
+
+    private void ouvrir(Uri u) {
+        Intent i;
+        if ("sms".equals(u.getScheme())) {
+            String s = u.toString();
+            int q = s.indexOf('?'), b = s.indexOf("body=");
+            i = new Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + s.substring(4, q < 0 ? s.length() : q)));
+            if (b >= 0) i.putExtra("sms_body", Uri.decode(s.substring(b + 5)));
+        } else if ("mailto".equals(u.getScheme())) i = new Intent(Intent.ACTION_SENDTO, u);
+        else if ("tel".equals(u.getScheme())) i = new Intent(Intent.ACTION_DIAL, u);
+        else i = new Intent(Intent.ACTION_VIEW, u);
+        try { startActivity(i); }
+        catch (ActivityNotFoundException e) { Toast.makeText(this, "Aucune application pour l'ouvrir sur ce téléphone.", Toast.LENGTH_LONG).show(); }
+    }
+
+    private boolean permis() { return checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED; }
+
+    private void envoyer() {
+        new Thread(() -> {
+            String js;
+            try { js = "contactsRecus(" + Carnet.lire(getContentResolver()) + ")"; }
+            catch (Exception e) { js = "contactsRefuses()"; }
+            String fini = js;
+            runOnUiThread(() -> vue.evaluateJavascript(fini, null));
+        }).start();
+    }
+
+    private class Pont {
+        @JavascriptInterface public void lire() {
+            runOnUiThread(() -> {
+                prete = true;
+                if (permis()) envoyer();
+                else if (!demande) { demande = true; requestPermissions(new String[]{Manifest.permission.READ_CONTACTS}, 1); }
+                else vue.evaluateJavascript("contactsRefuses()", null);
+            });
+        }
+        /** Après un refus définitif, Android ne repose plus la question : on ouvre les réglages. */
+        @JavascriptInterface public void autoriser() {
+            runOnUiThread(() -> {
+                if (permis()) envoyer();
+                else if (shouldShowRequestPermissionRationale(Manifest.permission.READ_CONTACTS)) requestPermissions(new String[]{Manifest.permission.READ_CONTACTS}, 1);
+                else startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
+            });
+        }
+        @JavascriptInterface public void copier(String texte) {
+            runOnUiThread(() -> getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Bonne fête", texte)));
+        }
+    }
+
+    @Override public void onRequestPermissionsResult(int code, String[] noms, int[] reponses) {
+        if (permis()) envoyer(); else vue.evaluateJavascript("contactsRefuses()", null);
+    }
+
+    /** Un contact ajouté dans le téléphone apparaît au retour dans l'application. */
+    @Override protected void onRestart() { super.onRestart(); if (prete && permis()) envoyer(); }
+
+    @Override public void onBackPressed() {
+        vue.evaluateJavascript("window.retour ? retour() : false", r -> { if (!"true".equals(r)) finish(); });
+    }
+}

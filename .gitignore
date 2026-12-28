@@ -2,3 +2,7 @@ node_modules/
 __pycache__/
 *.vcf
 contacts*.csv
+android/.gradle/
+android/**/build/
+android/local.properties
+*.apk

@@ -57,13 +57,17 @@ export function lireVCard(texte) {
     const i = l.indexOf(':'); if (i < 0) continue;
     const tete = l.slice(0, i), nom = tete.split(';')[0].replace(/^.*\./, '').toUpperCase();
     let v = l.slice(i + 1);
-    if (nom === 'BEGIN' && /vcard/i.test(v)) { c = { prenom: '', nom: '', tels: [], mails: [] }; continue; }
+    if (nom === 'BEGIN' && /vcard/i.test(v)) { c = { prenom: '', nom: '', tels: [], mails: [], societe: '', groupes: [] }; continue; }
     if (!c) continue;
     if (/QUOTED-PRINTABLE/i.test(tete)) v = qp(v);
+    if (nom === 'TEL') { if (/\bWORK\b/i.test(tete)) c.travail ??= true; else c.travail = false; }
     if (nom === 'N') c.prenom = clair(v.split(/(?<!\\);/)[1] || '');
     else if (nom === 'FN') c.nom = clair(v);
     else if (nom === 'TEL') c.tels.push(clair(v).replace(/^tel:/i, ''));
     else if (nom === 'EMAIL') c.mails.push(clair(v));
+    else if (nom === 'ORG') c.societe = clair(v.replace(/(?<!\\);/g, ' ')).trim();
+    else if (nom === 'BDAY') c.naissance = v.trim();
+    else if (nom === 'CATEGORIES') c.groupes = clair(v).split(',');
     else if (nom === 'END') { gens.push(c); c = null; }
   }
   return ranger(gens);
@@ -86,10 +90,10 @@ export function lireCSV(texte) {
   const ou = r => cols.map((c, i) => r.test(c) ? i : -1).filter(i => i >= 0);
   const P = ou(/^(first-name|given-name|prenom)$/), N = ou(/^(last-name|family-name|nom|nom-de-famille)$/),
     F = ou(/^(name|nom-complet|display-name|nom-affiche)$/),
-    T = ou(/^(?!.*(type|label|libelle)).*(phone|telephone|mobile|portable|^tel)/), M = ou(/^(?!.*(type|label|libelle)).*(mail)/);
+    T = ou(/^(?!.*(type|label|libelle)).*(phone|telephone|mobile|portable|^tel)/), M = ou(/^(?!.*(type|label|libelle)).*(mail)/), O = ou(/^(organization-name|organization-1-name|company|societe|entreprise)$/), B = ou(/^(birthday|bday|anniversaire|date-de-naissance)$/), G = ou(/^(labels|group-membership|categories)$/);
   return ranger(lignes.map(l => {
     const lit = I => I.map(i => (l[i] || '').trim()).filter(Boolean), prenom = lit(P)[0] || '';
-    return { prenom, nom: lit(F)[0] || [prenom, lit(N)[0]].filter(Boolean).join(' '),
+    return { prenom, naissance: lit(B)[0], societe: lit(O)[0] || '', groupes: lit(G).flatMap(x => x.split(' ::: ')), nom: lit(F)[0] || [prenom, lit(N)[0]].filter(Boolean).join(' '),
       tels: lit(T).flatMap(t => t.split(' ::: ')), mails: lit(M).flatMap(t => t.split(' ::: ')) };
   }));
 }
@@ -105,12 +109,16 @@ export function ranger(gens) {
     const tels = [...new Set(g.tels.map(t => numero(t)).filter(Boolean))], mails = [...new Set(g.mails.filter(m => m.includes('@')))];
     const reperes = [...tels, ...mails.map(m => m.toLowerCase())].map(r => cle(prenom) + '|' + r);
     if (!reperes.length) reperes.push('nom|' + cle(nom));
+    if (g.id) reperes.push('id|' + g.id);
     const deja = reperes.map(r => vus.get(r)).find(Boolean);
     const p = deja || { nom, prenom, tels: [], mails: [], cles: [] };
     if (!deja) sortie.push(p);
     p.tels = [...new Set([...p.tels, ...tels])].sort((a, b) => estMobileFrancais(b) - estMobileFrancais(a));
     p.mails = [...new Set([...p.mails, ...mails])];
     p.cles = [...new Set([...p.cles, ...reperes])];
+    const nee = naissance(g.naissance); if (nee && !(p.naissance?.length > 5)) p.naissance = nee;
+    for (const k of ['societe', 'compte', 'favori', 'travail', 'ajout']) if (!p[k] && g[k]) p[k] = g[k];
+    if (g.groupes?.length) p.groupes = [...new Set([...(p.groupes || []), ...g.groupes])];
     if (nom.length > p.nom.length) p.nom = nom;
     reperes.forEach(r => vus.set(r, p));
   }
@@ -138,4 +146,40 @@ export function lienEvangile(ref) {
 export function message(prenom, ref) {
   const lien = lienEvangile(ref);
   return `Bonne fête ${prenom} !` + (lien ? `\n\nL'évangile du jour : ${ref}\n${lien}` : '');
+}
+
+/** Date de naissance → « AAAA-MM-JJ », ou « MM-JJ » si l'année manque. */
+export function naissance(t) {
+  const m = /^(?:(\d{4})-?|--)(\d\d)-?(\d\d)(?!\d)/.exec(t || '') || /^()(\d\d)-(\d\d)$/.exec(t || '');
+  if (!m || +m[2] < 1 || +m[2] > 12 || +m[3] < 1 || +m[3] > new Date(2028, +m[2], 0).getDate()) return '';
+  return (m[1] && m[1] > '1604' ? m[1] + '-' : '') + m[2] + '-' + m[3]; // 1604 : « sans année » sur iPhone
+}
+/** Prochain anniversaire ; un 29 février se fête le 28 les années ordinaires. */
+export function anniversaire(nee, auj) {
+  const mj = nee.slice(-5); let d = prochaine(mj === '02-29' ? '02-28' : mj, auj);
+  if (mj === '02-29' && new Date(d.getFullYear(), 1, 29).getMonth() === 1) d = new Date(d.getFullYear(), 1, 29);
+  return { d, age: nee.length > 5 ? d.getFullYear() - +nee.slice(0, 4) : 0 };
+}
+
+// ---- Proche ou travail ?
+const FAMILLE = /(^|-)(maman|papa|mamie|mamy|mami|papi|papy|meme|pepe|tata|tatie|tante|tonton|oncle|cousin|cousine|parrain|marraine|frere|soeur|fils|fille|belle-mere|beau-pere)(-|$)/;
+const METIER = /(^|-)(plombier|plomberie|chauffagiste|electricien|electricite|garage|garagiste|docteur|dr|medecin|dentiste|kine|kinesitherapeute|osteopathe|infirmier|infirmiere|pharmacie|hopital|clinique|cabinet|notaire|avocat|avocate|maitre|banque|assurance|assurances|mairie|ecole|college|lycee|taxi|coiffeur|coiffeuse|coiffure|veterinaire|agence|service|sav|client|fournisseur|boulot|travail|bureau|collegue|sarl|sas|eurl|syndic|menuisier|peintre|macon|couvreur|jardinier|livreur|restaurant|hotel|comptable)(-|$)/;
+const G_PROCHES = /(^|-)(famille|family|amis?|friends?|proches|copains|favoris|starred-in-android|voisins)(-|$)/;
+const G_TRAVAIL = /(^|-)(travail|work|bureau|collegues?|coworkers?|pro|professionnels?|clients?|fournisseurs?|entreprise)(-|$)/;
+const GRAND_PUBLIC = /@(gmail|googlemail|hotmail|outlook|live|msn|yahoo|ymail|orange|wanadoo|free|sfr|neuf|laposte|bbox|numericable|club-internet|aol|icloud|me|mac|gmx|protonmail|proton|exemple)\.|@pm\.me$/i;
+
+/** Classement automatique, avec sa raison en clair. Dans le doute : 'atrier'. */
+export function classer(p) {
+  const nom = cle(p.nom), groupes = (p.groupes || []).map(cle);
+  if (p.ajout) return { sorte: 'proche', raison: 'ajouté par vous' };
+  if (FAMILLE.test(nom)) return { sorte: 'proche', raison: 'famille' };
+  if (p.favori) return { sorte: 'proche', raison: 'dans vos favoris' };
+  let g = groupes.findIndex(x => G_PROCHES.test(x)); if (g >= 0) return { sorte: 'proche', raison: `groupe « ${p.groupes[g]} »` };
+  g = groupes.findIndex(x => G_TRAVAIL.test(x)); if (g >= 0) return { sorte: 'pro', raison: `groupe « ${p.groupes[g]} »` };
+  if (p.societe) return { sorte: 'pro', raison: p.societe };
+  if (METIER.test(nom)) return { sorte: 'pro', raison: 'métier dans le nom' };
+  if (p.travail) return { sorte: 'pro', raison: 'coordonnées de travail' };
+  if (/exchange|\beas\b|\.work/i.test(p.compte || '') && !GRAND_PUBLIC.test(p.compte)) return { sorte: 'pro', raison: 'compte professionnel' };
+  if (p.mails.length && !p.mails.some(m => GRAND_PUBLIC.test(m))) return { sorte: 'pro', raison: 'adresse ' + p.mails[0].split('@')[1] };
+  return { sorte: 'atrier', raison: '' };
 }

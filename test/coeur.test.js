@@ -37,3 +37,31 @@ test('message', () => {
   assert.match(c.message('Ève', 'Mt 2, 13-18'), /bible4\.me\/mt\/2\/13-18$/); assert.equal(c.lienEvangile('Lc 2, 22.39-40'), 'https://bible4.me/lc/2/22');
   assert.equal(c.message('Ève'), 'Bonne fête Ève !');
 });
+
+test('tri proches / travail', () => {
+  const s = x => c.classer({ nom: '', mails: [], ...x }).sorte;
+  assert.equal(s({ nom: 'Tata Monique' }), 'proche'); assert.equal(s({ nom: 'Paul Martin', favori: true, societe: 'Océ' }), 'proche');
+  assert.equal(s({ nom: 'Paul Martin', societe: 'Océ' }), 'pro'); assert.equal(s({ nom: 'Gérard Plombier' }), 'pro'); assert.equal(s({ nom: 'Dr. Anne Leroy' }), 'pro');
+  assert.equal(s({ nom: 'Anne', mails: ['a@mairie-ornans.fr'] }), 'pro'); assert.equal(s({ nom: 'Anne', mails: ['a@orange.fr'] }), 'atrier');
+  assert.equal(s({ nom: 'Anne', mails: ['a@boite.fr', 'a@gmail.com'] }), 'atrier'); assert.equal(s({ nom: 'Andrée Salomé' }), 'atrier');
+  assert.equal(s({ nom: 'Luc', groupes: ['Famille'] }), 'proche'); assert.equal(s({ nom: 'Luc', groupes: ['Collègues'] }), 'pro');
+  assert.equal(s({ nom: 'Luc', compte: 'com.google.android.gm.exchange' }), 'pro');
+});
+test('société et numéro de travail lus dans une vCard', () => {
+  const [g] = c.lireFichier('BEGIN:VCARD\nVERSION:3.0\nN:Martin;Paul;;;\nFN:Paul Martin\nORG:Océ;Ventes\nTEL;TYPE=WORK,VOICE:0139980001\nEND:VCARD');
+  assert.equal(g.societe, 'Océ Ventes'); assert.equal(g.travail, true);
+});
+test('un contact dont le numéro change garde ses repères', () => {
+  const a = c.ranger([{ id: 'x1', prenom: 'Luc', nom: 'Luc', tels: ['0639980001'], mails: [] }])[0], b = c.ranger([{ id: 'x1', prenom: 'Luc', nom: 'Luc', tels: ['0639980009'], mails: [] }])[0];
+  assert.ok(a.cles.some(k => b.cles.includes(k)));
+});
+
+test('anniversaires', () => {
+  assert.equal(c.naissance('1944-08-27'), '1944-08-27'); assert.equal(c.naissance('19440827'), '1944-08-27'); assert.equal(c.naissance('--08-27'), '08-27'); assert.equal(c.naissance('--0827'), '08-27');
+  assert.equal(c.naissance('1604-08-27'), '08-27'); assert.equal(c.naissance('08-27'), '08-27'); assert.equal(c.naissance('1944-08-27T00:00:00Z'), '1944-08-27');
+  for (const x of ['', null, '1944-13-01', '02-30', '27/08/1944']) assert.equal(c.naissance(x), '');
+  const auj = new Date(2026, 11, 28), a = c.anniversaire('1944-01-02', auj); assert.equal(c.dateCle(a.d), '2027-01-02'); assert.equal(a.age, 83);
+  assert.equal(c.dateCle(c.anniversaire('02-29', auj).d), '2027-02-28'); assert.equal(c.dateCle(c.anniversaire('02-29', new Date(2028, 0, 5)).d), '2028-02-29');
+  const [g] = c.lireFichier('BEGIN:VCARD\nVERSION:3.0\nFN:Luc D\nBDAY:1950-03-04\nTEL:0639980001\nEND:VCARD'); assert.equal(g.naissance, '1950-03-04');
+  assert.equal(c.lireFichier('First Name,Birthday,Phone 1 - Value\nLuc,--03-04,0639980001\n')[0].naissance, '03-04');
+});
