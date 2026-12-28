@@ -69,12 +69,12 @@ const petit = p => c.prenomSeul(p.prenom, base); // pour s'adresser à la person
 const nomme = s => s.saint || s.nom;
 function lienSaint(p, d) {
   const s = sonSaint(p, c.jourCle(d)), autre = s && c.cle(s.nom) !== c.cle(petit(p));
-  return `<p class="sonsaint">${autre ? `${esc(petit(p))} se fête avec ${esc(s.nom)}.<br>` : ''}<a href="${nominis(d, s?.nom)}" target="_blank" rel="noopener">Voir ${s ? esc(nomme(s)) : `les saints du ${enClair(c.jourCle(d))}`} sur Nominis</a></p>`;
+  return `<p class="sonsaint">${autre ? `${esc(petit(p))} se fête avec ${esc(s.nom)}.<br>` : ''}<a href="${nominis(d, s?.nom)}" target="_blank" rel="noopener">Voir ${s && base.saints[c.jourCle(d)]?.[s.nom] ? esc(nomme(s)) : `les saints du ${enClair(c.jourCle(d))}`} sur Nominis</a></p>`;
 }
 /** Ce qu'on peut ajouter au message, dans l'ordre. */
 function ajouts(p, x) {
   const o = {}, s = x && sonSaint(p), ref = x && evangiles[c.dateCle(x.d)];
-  if (s && base.saints[saFete(p)]?.[s.nom]) o.nominis = `\n\n${nomme(s)} :\n${nominis(x.d, s.nom)}`;
+  if (x) o.nominis = `\n\n${s && base.saints[c.jourCle(x.d)]?.[s.nom] ? nomme(s) : `Les saints du ${enClair(c.jourCle(x.d))}`} :\n${nominis(x.d, s?.nom)}`;
   if (ref) o.evangile = c.message(petit(p), ref).slice(c.message(petit(p)).length);
   if (LIEN_APP) o.pub = PUB;
   return o;
@@ -189,7 +189,7 @@ function ecrire() {
   const tel = p.tels[vue.t || 0];
   return `<section class="bande"><button data-a="aller" data-v="accueil">← Retour</button><h2 style="margin-top:1.2rem">Souhaiter ${vue.anniv ? 'son anniversaire' : 'sa fête'} à ${esc(p.nom)}</h2>
   <div class="message"><div><label for="texte">1. Relisez le message. Vous pouvez le changer.</label><textarea id="texte">${esc(vue.texte)}</textarea>
-    ${[['nominis', 'Ajouter le lien vers son saint'], ['evangile', "Ajouter l'évangile du jour"], ['pub', "Faire connaître l'application"]].filter(([k]) => plus[k]).map(([k, t]) => `<label class="coche"><input type="checkbox" id="${k}" ${S[k] ? 'checked' : ''}> ${t}</label>`).join('')}</div>
+    ${[['nominis', 'Ajouter le lien vers son saint (Nominis)'], ['evangile', "Ajouter l'évangile du jour"], ['pub', "Faire connaître l'application"]].filter(([k]) => plus[k]).map(([k, t]) => `<label class="coche"><input type="checkbox" id="${k}" ${S[k] ? 'checked' : ''}> ${t}</label>`).join('')}</div>
   <div class="pile"><label style="margin:0" for="${p.tels.length > 1 ? 'numero' : 'texte'}">2. Choisissez comment l'envoyer.</label>
     ${p.tels.length > 1 ? `<select id="numero">${p.tels.map((n, i) => `<option value="${i}" ${i == (vue.t || 0) ? 'selected' : ''}>${esc(c.lisible(n))}</option>`).join('')}</select>` : ''}
     <div class="pile" id="envois"></div>
@@ -200,7 +200,8 @@ function ecrire() {
 }
 // Les liens suivent le texte pendant la frappe, sans redessiner la zone de saisie.
 function envois() {
-  const z = $('#envois'); if (!z) return;
+  const z = $('#envois'), zone = $('#texte'); if (!z) return;
+  zone.style.height = 'auto'; zone.style.height = zone.scrollHeight + 6 + 'px'; // tout le message se voit
   const p = lesGens()[vue.p], n = p.tels[vue.t || 0], t = encodeURIComponent(vue.texte), l = [];
   const fixe = n && /^33[1-589]/.test(n);
   if (n && !fixe) l.push([`https://wa.me/${n}?text=${t}`, 'Envoyer par WhatsApp'], [`sms:+${n}?&body=${t}`, 'Envoyer par SMS']);

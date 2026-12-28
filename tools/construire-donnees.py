@@ -23,13 +23,24 @@ DOUBLES = {
     5652: ('09-06', '02-08'), 1472: ('07-08', '12-08'), 9638: ('07-21', '12-17'), 1563: ('08-21', '07-25'), 8: ('11-05', '11-03'), 2: ('11-14', '11-15'),
 }
 
-def nom_du_saint(prenom, saints):
+LIEES = {}
+for l in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fiches-liees.txt'), encoding='utf-8'):
+    if l.strip() and l[0] != '#':
+        fiche, noms = l[6:].split(' = ')
+        for n in noms.split(','): LIEES[l[:5], n.strip()] = fiche
+
+def nom_du_saint(jour, prenom, saints):
     # D'abord le saint dont le nom porte ce prénom ; à défaut, rien.
     for groupe in saints.values():
         if not isinstance(groupe, dict): continue
         for s in groupe.values():
             v = s.get('valeur') if isinstance(s, dict) else ''
             if v and f'-{cle(prenom)}-' in f'-{cle(re.sub("[,()]", " ", v))}-': return v, int(s['id']), re.sub('<[^>]+>', '', s.get('resume') or '').strip()
+    fiche = LIEES.pop((jour, prenom), None)
+    for groupe in saints.values():
+        for s in groupe.values() if fiche and isinstance(groupe, dict) else ():
+            if isinstance(s, dict) and html.unescape(s.get('valeur') or '').startswith(fiche): return html.unescape(s['valeur']), int(s['id']), re.sub('<[^>]+>', '', s.get('resume') or '').strip()
+    assert not fiche, f'{jour} {prenom} : pas de fiche « {fiche} »'
     return '', 0, ''
 
 def familles(j, majeurs):
@@ -53,12 +64,13 @@ for f in sorted(glob.glob(os.path.join(src, 'n*.json'))):
     noms = list(m)
     jours[j] = noms
     for n in noms:
-        maj.setdefault(cle(n), {})[j] = s = nom_du_saint(n, r.get('saints') or {})
+        maj.setdefault(cle(n), {})[j] = s = nom_du_saint(j, n, r.get('saints') or {})
         if s[1]: liens.setdefault(j, {})[n] = s[1]  # fiche du saint de ce jour
     derives = p.get('derives') or {}
     f = familles(j, m) if derives and len(noms) > 1 else {}
     for n in derives:
         der.setdefault(cle(n), {})[j] = noms[0] if len(noms) == 1 else f.get(cle(n), '')
+assert not LIEES, f'fiches-liees.txt, lignes inutiles : {LIEES}'
 def ecarter(dates):
     """Dates en trop : la seconde date d'un saint dont la première est aussi présente."""
     return {b for i, (a, b) in DOUBLES.items() if a in dates and b in dates and (not isinstance(dates, dict) or dates[b][1] in (0, i))}
