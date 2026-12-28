@@ -20,12 +20,18 @@ import android.webkit.WebViewClient;
 import android.widget.Toast;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import org.json.JSONArray;
 
 /** Montre les écrans du site, embarqués dans l'application, et leur donne les contacts du téléphone. */
 public class Accueil extends Activity {
     private static final String HOTE = "bonnefete.invalid";
     private WebView vue;
-    private boolean prete, demande;
+    private boolean prete, demande, demandeEcrire;
+    /** Lectures et écritures du carnet passent l'une après l'autre. */
+    private final ExecutorService fil = Executors.newSingleThreadExecutor();
+    private static final String[] CONTACTS = {Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS};
 
     @Override protected void onCreate(Bundle etat) {
         super.onCreate(etat);
@@ -85,13 +91,20 @@ public class Accueil extends Activity {
     private boolean permis() { return checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED; }
 
     private void envoyer() {
-        new Thread(() -> {
+        fil.execute(() -> {
             String js;
             try { js = "contactsRecus(" + Carnet.lire(getContentResolver()) + ")"; }
             catch (Exception e) { js = "contactsRefuses()"; }
             String fini = js;
             runOnUiThread(() -> { vue.evaluateJavascript(fini, null); demanderRappels(); });
-        }).start();
+        });
+    }
+
+    private boolean peutEcrire() { return checkSelfPermission(Manifest.permission.WRITE_CONTACTS) == PackageManager.PERMISSION_GRANTED; }
+
+    private interface Ecriture { void faire() throws Exception; }
+    private void ecrire(Ecriture e) {
+        fil.execute(() -> { try { e.faire(); } catch (Exception x) { android.util.Log.w("BonneFete", "Étiquettes non enregistrées", x); } });
     }
 
     /** Une seule fois, après les contacts : Android 13 et plus demande l'accord pour les notifications. */
@@ -103,6 +116,14 @@ public class Accueil extends Activity {
     }
 
     private class Pont {
+        /** Garde les choix dans le carnet. Sans autorisation, ils restent dans l'application et seront proposés à nouveau. */
+        @JavascriptInterface public void noter(String liste) {
+            runOnUiThread(() -> {
+                if (peutEcrire()) ecrire(() -> Etiquettes.noter(getContentResolver(), new JSONArray(liste)));
+                else if (!demandeEcrire) { demandeEcrire = true; requestPermissions(CONTACTS, 3); }
+            });
+        }
+        @JavascriptInterface public void oublier() { runOnUiThread(() -> { if (peutEcrire()) ecrire(() -> Etiquettes.oublier(getContentResolver())); }); }
         @JavascriptInterface public void programmer(String jours) { Rappel.programmer(Accueil.this, jours); }
         @JavascriptInterface public boolean rappels() { return getSystemService(NotificationManager.class).areNotificationsEnabled(); }
         @JavascriptInterface public void activerRappels() {
@@ -112,7 +133,7 @@ public class Accueil extends Activity {
             runOnUiThread(() -> {
                 prete = true;
                 if (permis()) envoyer();
-                else if (!demande) { demande = true; requestPermissions(new String[]{Manifest.permission.READ_CONTACTS}, 1); }
+                else if (!demande) { demande = true; requestPermissions(CONTACTS, 1); }
                 else vue.evaluateJavascript("contactsRefuses()", null);
             });
         }
@@ -120,7 +141,7 @@ public class Accueil extends Activity {
         @JavascriptInterface public void autoriser() {
             runOnUiThread(() -> {
                 if (permis()) envoyer();
-                else if (shouldShowRequestPermissionRationale(Manifest.permission.READ_CONTACTS)) requestPermissions(new String[]{Manifest.permission.READ_CONTACTS}, 1);
+                else if (shouldShowRequestPermissionRationale(Manifest.permission.READ_CONTACTS)) requestPermissions(CONTACTS, 1);
                 else startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
             });
         }
@@ -131,6 +152,7 @@ public class Accueil extends Activity {
 
     @Override public void onRequestPermissionsResult(int code, String[] noms, int[] reponses) {
         if (code == 2) { vue.evaluateJavascript("programmer()", null); return; }
+        if (code == 3 && !peutEcrire()) return;
         if (permis()) envoyer(); else vue.evaluateJavascript("contactsRefuses()", null);
     }
 

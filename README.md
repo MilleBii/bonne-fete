@@ -9,7 +9,7 @@ Souhaiter leur fête et leur anniversaire à ses proches. Pensé pour des person
 - Le téléphone prévient à 9 h les jours de fête ou d'anniversaire (notification et pastille), même application fermée. La liste est recalculée à chaque ouverture.
 - Le message est prêt, modifiable, et part par WhatsApp, SMS ou e-mail.
 
-**Vie privée** : les contacts et les choix restent dans le navigateur (`localStorage`). Rien n'est envoyé à un serveur. L'application Android n'a même pas la permission d'accéder à Internet.
+**Vie privée** : les contacts et les choix restent dans le navigateur (`localStorage`). Rien n'est envoyé à un serveur. Sur Android, les choix (proche, travail, saint, anniversaire) sont aussi notés dans le carnet, dans des groupes et des dates nommés « Bonne fête… », pour survivre à une réinstallation ; si le contact est dans un compte Google, Google les synchronise comme le reste du carnet. L'application ne modifie que ces étiquettes (`Etiquettes.java`), et « Tout effacer » les retire. L'application Android n'a même pas la permission d'accéder à Internet.
 
 ## Lancer
 

@@ -32,6 +32,16 @@ export function fetesDe(prenom, base) {
   return { usuelle: usuelle(parties.findLast(p => p !== 'marie') || 'marie'), dates: Object.assign({}, ...parties.map(seule)) };
 }
 
+/** Bien des carnets ont le nom entier dans la case « Prénom » : Emmanuel Barré → Emmanuel. Jean Paul et Tata Monique restent entiers. */
+export function prenomSeul(prenom, base) {
+  const mots = prenom.trim().split(/\s+/), connu = t => a(base.majeurs, cle(t)) || a(base.variantes, cle(t));
+  if (mots.length < 2) return prenom.trim();
+  if (/^(belle|beau|grand|grande|petit|petite)$/.test(cle(mots[0])) && !connu(mots[1])) return mots.slice(0, 2).join(' '); // Belle Maman
+  const i = mots.findIndex(connu);
+  if (i > 0) return FAMILLE.test(cle(mots[i - 1])) ? mots.slice(i - 1, i + 1).join(' ') : mots[i];
+  if (i < 0) return FAMILLE.test(cle(prenom)) ? prenom.trim() : mots[0];
+  return connu(mots[1]) && (/^(jean|marie|anne)$/.test(cle(mots[0])) || connu(mots[0] + '-' + mots[1])) ? mots.slice(0, 2).join(' ') : mots[0];
+}
 /** Le saint que suit ce prénom à cette date : Nina, le 14 janvier → { nom: 'Nino', saint: 'Sainte Nino' }. */
 export function saintDe(prenom, jour, base) {
   const entier = cle(prenom), parties = entier.split('-').filter(p => p.length > 2 && !PARTICULES.has(p)).reverse();
@@ -126,6 +136,7 @@ export function ranger(gens) {
     p.cles = [...new Set([...p.cles, ...reperes])];
     const nee = naissance(g.naissance); if (nee && !(p.naissance?.length > 5)) p.naissance = nee;
     for (const k of ['societe', 'compte', 'favori', 'travail', 'ajout']) if (!p[k] && g[k]) p[k] = g[k];
+    if (g.choix) p.choix = { ...g.choix, ...p.choix };
     if (g.groupes?.length) p.groupes = [...new Set([...(p.groupes || []), ...g.groupes])];
     if (nom.length > p.nom.length) p.nom = nom;
     reperes.forEach(r => vus.set(r, p));

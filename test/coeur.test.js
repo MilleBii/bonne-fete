@@ -87,3 +87,8 @@ test('le saint que suit un prénom', () => {
   assert.equal(c.saintDe('Nina', '05-05', base), null);
   for (const k of [...Object.keys(base.majeurs), ...Object.keys(base.variantes)]) assert.ok(c.saintDe(k, c.fetesDe(k, base).usuelle, base), k);
 });
+
+test('seulement le prénom dans le message', () => {
+  const p = x => c.prenomSeul(x, base);
+  for (const [x, y] of [['Emmanuel Barré', 'Emmanuel'], ['Paul Martin', 'Paul'], ['BARRÉ Emmanuel', 'Emmanuel'], ['Jean Paul', 'Jean Paul'], ['Jean-Paul Martin', 'Jean-Paul'], ['Marie Claire Dubois', 'Marie Claire'], ['Tata Monique', 'Tata Monique'], ['Dr Anne', 'Anne'], ['Xyzzy Quux', 'Xyzzy'], ['Emmanuel', 'Emmanuel'], ['Belle Maman', 'Belle Maman']]) assert.equal(p(x), y);
+});

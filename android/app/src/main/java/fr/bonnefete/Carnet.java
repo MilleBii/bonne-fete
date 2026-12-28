@@ -29,7 +29,7 @@ final class Carnet {
             while (c != null && c.moveToNext()) if (c.getString(1) != null) comptes.merge(c.getLong(0), c.getString(1) + " " + c.getString(2), (a, b) -> a + " " + b);
         }
         Map<Long, JSONObject> gens = new LinkedHashMap<>();
-        String[] colonnes = {Data.CONTACT_ID, Data.DISPLAY_NAME_PRIMARY, Data.STARRED, Data.MIMETYPE, Data.DATA1, Data.DATA2};
+        String[] colonnes = {Data.CONTACT_ID, Data.DISPLAY_NAME_PRIMARY, Data.STARRED, Data.MIMETYPE, Data.DATA1, Data.DATA2, Data.DATA3};
         try (Cursor c = r.query(Data.CONTENT_URI, colonnes, null, null, Data.CONTACT_ID + "," + Data._ID)) {
             while (c != null && c.moveToNext()) {
                 long id = c.getLong(0);
@@ -38,7 +38,7 @@ final class Carnet {
                 JSONObject g = gens.get(id);
                 if (g == null) {
                     g = new JSONObject().put("id", String.valueOf(id)).put("nom", nom).put("prenom", "").put("favori", c.getInt(2) == 1)
-                        .put("societe", "").put("compte", comptes.get(id)).put("tels", new JSONArray()).put("mails", new JSONArray()).put("groupes", new JSONArray());
+                        .put("societe", "").put("compte", comptes.get(id)).put("tels", new JSONArray()).put("mails", new JSONArray()).put("groupes", new JSONArray()).put("choix", new JSONObject());
                     gens.put(id, g);
                 }
                 switch (c.getString(3)) {
@@ -55,6 +55,7 @@ final class Carnet {
                         if (v != null) g.getJSONArray("mails").put(v);
                         break;
                     case Event.CONTENT_ITEM_TYPE:
+                        if (v != null && String.valueOf(Event.TYPE_CUSTOM).equals(d2)) Etiquettes.lire(g.getJSONObject("choix"), c.getString(6), v);
                         if (v != null && String.valueOf(Event.TYPE_BIRTHDAY).equals(d2)) g.put("naissance", v);
                         break;
                     case Organization.CONTENT_ITEM_TYPE:
@@ -62,7 +63,7 @@ final class Carnet {
                         break;
                     case GroupMembership.CONTENT_ITEM_TYPE:
                         String t = groupes.get(c.getLong(4));
-                        if (t != null) g.getJSONArray("groupes").put(t);
+                        if (t != null && !Etiquettes.lire(g.getJSONObject("choix"), t, null)) g.getJSONArray("groupes").put(t);
                         break;
                     default:
                 }
