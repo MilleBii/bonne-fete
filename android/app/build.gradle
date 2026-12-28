@@ -3,7 +3,7 @@ plugins { id 'com.android.application' version '8.7.3' }
 android {
     namespace 'fr.bonnefete'
     compileSdk 35
-    defaultConfig { applicationId 'fr.bonnefete'; minSdk 26; targetSdk 34; versionCode 3; versionName '0.3' }
+    defaultConfig { applicationId 'fr.bonnefete'; minSdk 26; targetSdk 34; versionCode 4; versionName '0.4' }
     // Clé d'essai, partagée pour que chaque nouvelle version remplace la précédente. Pas pour le Play Store.
     signingConfigs { debug { storeFile file('essai.jks'); storePassword 'android'; keyAlias 'androiddebugkey'; keyPassword 'android' } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }

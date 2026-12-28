@@ -1,0 +1,106 @@
+# Date retenue d'office pour un prénom qui a plusieurs saints (celle des calendriers français
+# courants, à défaut le saint le plus connu). Une ligne = une date, puis les prénoms.
+01-01 clair
+01-02 basile
+01-06 balthazar
+01-09 pauline
+01-10 guillaume
+01-13 hilaire
+01-17 roseline
+01-21 epiphane
+01-22 vincent
+01-26 timothee paule
+01-27 angele angelyne angie
+02-07 eugenie
+02-11 theodora
+02-13 jordane
+02-15 claude claudie
+02-16 julienne julianne
+02-17 flavien
+02-22 isabelle
+02-28 auguste romane
+03-06 colette
+03-10 vivien
+03-15 louisette louison loeiza loeizig
+03-16 benedicte eusebie
+03-18 cyrille
+03-19 joseph
+04-01 hugo
+04-14 max
+04-22 alexandre alyssandre elisandre lissandre sandy
+04-23 giorgia
+04-28 valeria
+05-02 zoe
+05-06 marien
+05-25 salome
+05-30 ferdinand jeanne janis joan
+06-05 boniface
+06-06 marcellin
+06-07 marie-therese
+06-16 francois-regis
+06-21 gonzague
+06-24 jean-baptiste
+06-29 pierre
+07-03 thomas
+07-04 eliane
+07-07 raoul
+07-08 priscille
+07-13 enzo
+07-14 kamil
+07-17 charlene charline charlize carline carolane carolaine
+07-18 frederic freddy
+07-22 maguelone maguelonne marlene
+07-25 jacques
+07-26 ania
+07-29 marthe
+07-31 ignace
+08-01 alphonse
+08-10 laurent laora loren lauriane
+08-11 claire
+08-15 marjolaine
+08-18 nelly
+08-19 eudes
+08-21 chris
+08-23 lili-rose
+08-25 louis lou
+08-28 augustin
+09-01 gil
+09-03 gregoire
+09-06 zacharie eve
+09-07 reine
+09-16 edith
+09-19 emilie
+09-26 damien
+10-01 therese
+10-02 ange
+10-03 candide
+10-04 francois auriane orianne
+10-09 sibylle guylaine
+10-15 aurelie
+10-16 hedwige
+10-18 luca
+10-20 lina linah lyna
+10-21 ursule celine
+10-24 florentine
+10-26 dimitri
+10-28 simon
+11-04 charles
+11-05 bertille
+11-15 albert victoire
+11-16 marguerite gertrude magali
+11-17 elisabeth lilou lisalou lilah lilas liselotte
+11-20 edmond
+11-23 clementine
+11-24 flora
+11-25 catherine
+11-30 maxence
+12-11 daniel
+12-13 aurore
+12-17 gaelle
+12-20 isaac
+12-25 emmanuel manuelle manoa manoe manou noeline
+12-26 steffi
+12-27 jean yoan yolann evan
+12-28 gaspard innocent
+12-29 abigael
+12-30 roger

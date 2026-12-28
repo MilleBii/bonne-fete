@@ -11,7 +11,7 @@ test('prénoms', () => {
   assert.equal(Object.keys(c.fetesDe('Catherine', base).dates).length, 4);
   assert.deepEqual(Object.keys(c.fetesDe('Jean-Pierre', base).dates), ['02-18']);
   assert.ok(c.fetesDe('Marie-Claire', base).dates['08-11']);
-  assert.equal(c.fetesDe('Hugo', base).sur, false); assert.equal(c.fetesDe('Théo', base).sur, true);
+  assert.equal(c.fetesDe('Hugo', base).usuelle, '04-01'); assert.equal(c.fetesDe('Théo', base).usuelle, Object.keys(c.fetesDe('Théo', base).dates)[0]);
   assert.deepEqual(c.fetesDe('Plombier', base).dates, {}); assert.deepEqual(c.fetesDe('constructor', base).dates, {});
 });
 test('vCard : lignes pliées, quoted-printable, groupes, doublons', () => {
@@ -71,4 +71,11 @@ test('un saint n\'est proposé qu\'à une seule date', () => {
   assert.deepEqual(Object.keys(c.fetesDe('Jean-Francois', base).dates), ['06-16']);
   assert.deepEqual(Object.keys(c.fetesDe('Christophe', base).dates), ['08-21']);
   assert.ok(Object.values(base.jours).every(j => j.length < 40));
+});
+
+test('une date est retenue d\'office pour chaque prénom', () => {
+  for (const k of [...Object.keys(base.majeurs), ...Object.keys(base.variantes)]) { const f = c.fetesDe(k, base); assert.ok(f.usuelle in f.dates, k); }
+  const d = { Grégoire: '09-03', Jean: '12-27', Catherine: '11-25', 'Marie-Claire': '08-11', 'Jean-Louis': '08-25', 'Anne-Marie': '07-26', Marie: '08-15', Xyzzy: '' };
+  for (const [p, j] of Object.entries(d)) assert.equal(c.fetesDe(p, base).usuelle, j, p);
+  for (const n of new Set(Object.values(base.jours).flat())) assert.ok(base.ids[n] > 0, n);
 });

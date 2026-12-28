@@ -20,19 +20,17 @@ export const lisible = n => /^33\d{9}$/.test(n)
   ? ('0' + n.slice(2)).replace(/(\d\d)(?=\d)/g, '$1 ') : '+' + n;
 
 const a = (o, k) => Object.hasOwn(o, k);
-/** Les dates de fête d'un prénom : { sur: bool, dates: { 'MM-JJ': 'Saint …' } } */
+/** Les fêtes d'un prénom : { usuelle: 'MM-JJ' retenue d'office, dates: { 'MM-JJ': 'Saint …' } } */
 export function fetesDe(prenom, base) {
-  const entier = cle(prenom), dates = {};
-  if (a(base.majeurs, entier)) return { sur: true, dates: base.majeurs[entier] };
-  if (a(base.variantes, entier)) return variante(base.variantes[entier]);
-  const parties = entier.split('-').filter(p => p.length > 2 && !PARTICULES.has(p));
-  for (const p of parties) a(base.majeurs, p) && Object.assign(dates, base.majeurs[p]);
-  if (Object.keys(dates).length) return { sur: true, dates };
-  for (const p of parties) if (a(base.variantes, p)) return variante(base.variantes[p]);
-  return { sur: false, dates: {} };
+  const seule = k => a(base.majeurs, k) ? base.majeurs[k] : a(base.variantes, k) ? Object.fromEntries(base.variantes[k].map(j => [j, ''])) : null;
+  const usuelle = k => a(base.usuel, k) ? base.usuel[k] : Object.keys(seule(k))[0];
+  const entier = cle(prenom);
+  if (seule(entier)) return { usuelle: usuelle(entier), dates: seule(entier) };
+  // Prénom composé inconnu : Marie-Claire suit Claire, Jean-Louis suit Louis, Anne-Marie suit Anne.
+  const parties = entier.split('-').filter(p => p.length > 2 && !PARTICULES.has(p) && seule(p));
+  if (!parties.length) return { usuelle: '', dates: {} };
+  return { usuelle: usuelle(parties.findLast(p => p !== 'marie') || 'marie'), dates: Object.assign({}, ...parties.map(seule)) };
 }
-// Une variante à plusieurs dates (Hugo, Enzo…) n'est pas proposée d'office.
-const variante = liste => ({ sur: liste.length === 1, dates: Object.fromEntries(liste.map(j => [j, ''])) });
 
 const qp = t => {
   const o = [];

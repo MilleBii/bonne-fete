@@ -32,7 +32,7 @@ def nom_du_saint(prenom, saints):
 
 src = sys.argv[1]
 dest = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data')
-maj, der, jours = {}, {}, {}
+maj, der, jours, ids = {}, {}, {}, {}
 for f in sorted(glob.glob(os.path.join(src, 'n*.json'))):
     j = os.path.basename(f)[1:6]
     r = json.load(open(f, encoding='utf-8'))['response']
@@ -41,6 +41,7 @@ for f in sorted(glob.glob(os.path.join(src, 'n*.json'))):
     noms = list(m)
     jours[j] = noms
     for n in noms:
+        ids[n] = int(m[n]['id'])
         maj.setdefault(cle(n), {})[j] = nom_du_saint(n, r.get('saints') or {})
     for n in (p.get('derives') or {}):
         der.setdefault(cle(n), set()).add(j)
@@ -60,10 +61,28 @@ for k, d in maj.items():
         qui = {j: q + re.sub(r'.*?(\d+)\)?$', r" vers l'an \1", d[j][2]) for j, q in qui.items()}
     maj[k] = {j: f'{v[0]}, {qui[j][0].lower()}{qui[j][1:]}' if j in qui else v[0] for j, v in d.items()}
 der = {k: d - ecarter(d) for k, d in der.items()}
-# Variantes (Monica, Théo, Hugo…) : celles à plusieurs dates sont gardées aussi,
-# mais l'app ne les propose qu'une fois la date choisie dans « Mes contacts ».
+# Variantes (Monica, Théo, Hugo…)
 seuls = {k: sorted(v) for k, v in der.items() if k not in maj}
-json.dump({'source': 'https://nominis.cef.fr', 'majeurs': maj, 'variantes': seuls, 'jours': jours},
+# Une seule date retenue d'office pour chaque prénom qui en a plusieurs.
+usuel = {}
+for l in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'dates-usuelles.txt'), encoding='utf-8'):
+    if l.strip() and l[0] != '#':
+        j, *noms = l.split()
+        for n in noms:
+            assert j in maj.get(n, seuls.get(n, ())), f'{n} : {j} inconnu'
+            usuel[n] = j
+for k, d in maj.items(): assert len(d) == 1 or k in usuel, f'{k} : compléter dates-usuelles.txt'
+def parent(k, dates):
+    # La variante suit le prénom dont elle a les dates, le plus ressemblant d'abord.
+    pre = lambda m: len(os.path.commonprefix([k, m]))
+    memes = [m for m in maj if set(maj[m]) == set(dates)]
+    if memes: return usuel[max(memes, key=pre)]
+    proches = [m for m in maj if (usuel.get(m) or next(iter(maj[m]))) in dates]
+    m = max(proches, key=pre, default=None)
+    return (usuel.get(m) or next(iter(maj[m]))) if m and pre(m) > 1 else dates[0]
+for k, d in seuls.items():
+    if len(d) > 1 and k not in usuel: usuel[k] = parent(k, d)
+json.dump({'source': 'https://nominis.cef.fr', 'majeurs': maj, 'variantes': seuls, 'jours': jours, 'usuel': usuel, 'ids': ids},
           open(os.path.join(dest, 'prenoms.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 ev = {}
 for f in sorted(glob.glob(os.path.join(src, 'a*.json'))):

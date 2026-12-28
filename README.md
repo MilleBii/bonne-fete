@@ -5,6 +5,7 @@ Souhaiter leur fête et leur anniversaire à ses proches. Pensé pour des person
 - L'application Android lit le carnet du téléphone toute seule, à chaque ouverture (une seule question d'Android : « Autoriser »).
 - Elle sépare les proches du travail (favoris, groupes, société, adresse e-mail, métier dans le nom) et demande seulement quand elle ne sait pas. Tout classement se change.
 - L'éphéméride montre qui est fêté, et se feuillette jour par jour.
+- Quand un prénom a plusieurs saints, la date la plus courante est retenue (`tools/dates-usuelles.txt`) et se change dans « Mes contacts ».
 - Le message est prêt, modifiable, et part par WhatsApp, SMS ou e-mail.
 
 **Vie privée** : les contacts et les choix restent dans le navigateur (`localStorage`). Rien n'est envoyé à un serveur. L'application Android n'a même pas la permission d'accéder à Internet.
