@@ -29,7 +29,7 @@ cd android
 .\gradlew.bat installDebug
 ```
 
-`android/` n'est qu'une enveloppe : elle embarque les mêmes écrans et leur donne les contacts. `essai.jks` est une clé d'essai publique, à remplacer pour le Play Store.
+`android/` n'est qu'une enveloppe : elle embarque les mêmes écrans et leur donne les contacts. Pour une version à distribuer : `.\gradlew.bat assembleRelease`, avec `android/cle.properties` et la clé `.jks`, qui ne sont **pas** dans le dépôt. L'APK se joint à une « release » GitHub sous le nom `bonne-fete.apk` : la page `installer.html` pointe toujours sur la dernière.
 
 | Fichier | Rôle |
 | --- | --- |
@@ -38,10 +38,8 @@ cd android
 | `android/` | Lecture du carnet (`Carnet.java`) et ouverture de WhatsApp, SMS… (`Accueil.java`), notification et pastille (`Rappel.java`) |
 | `data/` | Prénoms (Nominis) et références d'évangile (AELF), produits par `tools/construire-donnees.py` |
 
-## Avant une ouverture au public
+## À savoir
 
-- **Nominis** : `data/prenoms.json` recopie leur calendrier. Demander l'accord du CEF, ou passer à leur API avec un cache. Le lien de retour vers nominis.cef.fr est obligatoire dans tous les cas.
+- **Nominis** : la liste des prénoms, dates et noms de saints vient de nominis.cef.fr ; les notices restent sur leur site, vers lequel chaque prénom renvoie.
 - **Évangiles** : les références s'arrêtent au 30 octobre 2027. Au-delà, le message part sans évangile.
 - **Play Store** : remplir la déclaration sur l'accès aux contacts et une page de confidentialité.
-
-Origine : étude et spec de l'issue `MilleBii/bible4me#253`.

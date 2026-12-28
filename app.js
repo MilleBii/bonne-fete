@@ -3,8 +3,8 @@ import * as c from './coeur.js';
 const $ = s => document.querySelector(s), page = $('#page'), avis = $('#avis');
 const esc = t => String(t ?? '').replace(/[&<>"']/g, x => `&#${x.charCodeAt(0)};`);
 const CLE = 'bonne-fete-1';
-// Adresse de installer.html une fois en ligne. Vide : aucun lien n'est ajouté aux messages.
-const LIEN_APP = '';
+// Adresse de installer.html. Vide : aucun lien n'est ajouté aux messages.
+const LIEN_APP = 'https://millebii.github.io/bonne-fete/installer.html';
 const PUB = `\n\nMessage préparé avec l'application Bonne fête :\n${LIEN_APP}`;
 const tel = window.Telephone; // présent seulement dans l'application Android
 let acces = tel ? 'lecture' : '';
