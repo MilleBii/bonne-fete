@@ -19,6 +19,8 @@ const jour = (d, o = {}) => d.toLocaleDateString('fr-FR', { weekday: 'long', day
 const maj = t => t[0].toUpperCase() + t.slice(1);
 const enClair = mmjj => { const [m, j] = mmjj.split('-').map(Number); return new Date(2028, m - 1, j).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }).replace(/^1 /, '1er '); };
 const de = n => (/^[aeiouyh]/.test(c.cle(n)) ? "d'" : 'de ') + esc(n);
+// La page de Nominis pour ce jour, comme leurs propres liens : /28/12/2026/28-Décembre-2026.html
+const nominis = d => `https://nominis.cef.fr/contenus/fetes/${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}/${d.getDate()}-${encodeURIComponent(maj(d.toLocaleDateString('fr-FR', { month: 'long' })))}-${d.getFullYear()}.html`;
 const quand = n => n === 0 ? "Aujourd'hui" : n === 1 ? 'Demain' : n === -1 ? 'Hier' : n < 0 ? `Il y a ${-n} jours` : n < 7 ? `Dans ${n} jours` : '';
 
 let exemples;
@@ -80,7 +82,7 @@ function accueil() {
   return `${S.gens ? '' : `<div class="exemple"><p><b>Ces personnes sont des exemples.</b><br>Dans l'application Android, vos contacts arrivent tout seuls.</p><button class="bouton" data-a="aller" data-v="contacts">Ajouter mes proches</button></div>`}
   <section class="haut"><div class="ephemeride"><div class="bloc"><div class="mois">${esc(maj(page.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })))}</div>
     <div class="semaine">${esc(maj(page.toLocaleDateString('fr-FR', { weekday: 'long' })))}</div><div class="chiffre">${page.getDate()}</div>
-    <div class="saints">${noms.length ? 'On fête les<br><b>' + noms.slice(0, 4).map(esc).join(', ') + '</b>' : 'Pas de prénom fêté'}</div></div>
+    <div class="saints">${noms.length ? 'On fête les<br><b>' + noms.slice(0, 4).map(esc).join(', ') + '</b>' : 'Pas de prénom fêté'}</div><a class="source" href="${nominis(page)}" target="_blank" rel="noopener">Les saints du jour<br>sur nominis.cef.fr</a></div>
     <div class="tourne"><button data-a="tourner" data-n="-1" ${pas <= -7 ? 'disabled' : ''}>← Avant</button><button data-a="tourner" data-n="1" ${pas >= 365 ? 'disabled' : ''}>Après →</button>${pas ? '<button class="retour" data-a="tourner" data-n="0">Revenir à aujourd\'hui</button>' : ''}</div></div>
   <div>${ici.length ? ici.map(x => `<div class="proche">${x.question
       ? `<h2>Quelle est la fête ${de(x.p.nom)} ?</h2><p>Ce prénom est fêté plusieurs jours dans l'année.</p>${choixDates(x.p)}`
@@ -91,8 +93,7 @@ function accueil() {
   <section class="bande"><h2>Fêtes et anniversaires à venir</h2>${liste.length ? `<ul class="liste">${montre.map(x => `<li><div><span class="quand">${[quand(x.n), jour(x.d)].filter(Boolean).map((t, i) => esc(i ? t : maj(t))).join(', ')}</span><h3>${esc(x.p.nom)}</h3>${x.anniv ? `<span class="petit anniv">Anniversaire${x.age ? `, ${x.age} ans` : ''}</span>` : `<span class="petit">${x.saint ? `Fête, ${esc(x.saint)}` : 'Fête'}</span>`}</div>${x.question ? `<div class="large"><p>${esc(x.p.prenom)} est fêté plusieurs jours. Quelle est sa fête ?</p>${choixDates(x.p)}</div>`
       : x.fait ? `<span class="fait">✓ C'est souhaité</span>` : `<button data-a="ecrire" data-k="${x.anniv ? 'a' : 'f'}" data-p="${rang(x.p)}">${x.n < 0 ? 'Souhaiter en retard' : 'Préparer le message'}</button>`}</li>`).join('')}</ul>
     ${liste.length > montre.length ? `<button data-a="tout">Voir toute l'année (${liste.length})</button>` : ''}` : `<p>Rien pour l'instant parmi vos proches.</p>`}</section>
-  <section class="bande teinte"><div class="rang"><button class="plein" data-a="aller" data-v="contacts">Mes contacts</button></div>
-    <p style="margin:1rem 0 0">Prénoms du jour : <a href="https://nominis.cef.fr" target="_blank" rel="noopener">nominis.cef.fr</a></p></section>`;
+  <section class="bande teinte"><div class="rang"><button class="plein" data-a="aller" data-v="contacts">Mes contacts</button></div></section>`;
 }
 
 function ecrire() {
