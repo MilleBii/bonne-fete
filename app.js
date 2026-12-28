@@ -3,9 +3,12 @@ import * as c from './coeur.js';
 const $ = s => document.querySelector(s), page = $('#page'), avis = $('#avis');
 const esc = t => String(t ?? '').replace(/[&<>"']/g, x => `&#${x.charCodeAt(0)};`);
 const CLE = 'bonne-fete-1';
+// Adresse de installer.html une fois en ligne. Vide : aucun lien n'est ajouté aux messages.
+const LIEN_APP = '';
+const PUB = `\n\nMessage préparé avec l'application Bonne fête :\n${LIEN_APP}`;
 const tel = window.Telephone; // présent seulement dans l'application Android
 let acces = tel ? 'lecture' : '';
-const S = Object.assign({ gens: null, tri: {}, nee: {}, faitA: {}, non: {}, date: {}, fait: {}, gros: false, evangile: true }, lire());
+const S = Object.assign({ gens: null, tri: {}, nee: {}, faitA: {}, non: {}, date: {}, fait: {}, gros: false, evangile: true, pub: true }, lire());
 let base, evangiles, vue = { nom: 'accueil' }, filtre = '', annuler = null, minuterie;
 
 let aProgrammer;
@@ -102,10 +105,13 @@ function accueil() {
 function ecrire() {
   const p = lesGens()[vue.p], x = fetes().find(f => f.p === p && !!f.anniv === !!vue.anniv), ref = !vue.anniv && x && evangiles[c.dateCle(x.d)];
   if (vue.texte === undefined) vue.texte = vue.anniv ? `Joyeux anniversaire ${p.prenom} !` : c.message(p.prenom, S.evangile ? ref : '');
+  if (LIEN_APP && S.pub && !vue.pubMise) vue.texte += PUB;
+  vue.pubMise = true;
   const tel = p.tels[vue.t || 0];
   return `<section class="bande"><button data-a="aller" data-v="accueil">← Retour</button><h2 style="margin-top:1.2rem">Souhaiter ${vue.anniv ? 'son anniversaire' : 'sa fête'} à ${esc(p.nom)}</h2>
   <div class="message"><div><label for="texte">1. Relisez le message. Vous pouvez le changer.</label><textarea id="texte">${esc(vue.texte)}</textarea>
-    ${ref ? `<label class="coche"><input type="checkbox" id="evangile" ${S.evangile ? 'checked' : ''}> Ajouter l'évangile du jour</label>` : ''}</div>
+    ${ref ? `<label class="coche"><input type="checkbox" id="evangile" ${S.evangile ? 'checked' : ''}> Ajouter l'évangile du jour</label>` : ''}
+    ${LIEN_APP ? `<label class="coche"><input type="checkbox" id="pub" ${S.pub ? 'checked' : ''}> Faire connaître l'application</label>` : ''}</div>
   <div class="pile"><label style="margin:0" for="${p.tels.length > 1 ? 'numero' : 'texte'}">2. Choisissez comment l'envoyer.</label>
     ${p.tels.length > 1 ? `<select id="numero">${p.tels.map((n, i) => `<option value="${i}" ${i == (vue.t || 0) ? 'selected' : ''}>${esc(c.lisible(n))}</option>`).join('')}</select>` : ''}
     <div class="pile" id="envois"></div>
@@ -270,10 +276,13 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', async e => {
   if (e.target.id === 'numero') { vue.t = +e.target.value; dessiner(); }
-  if (e.target.id === 'evangile') {
-    S.evangile = e.target.checked; garder();
-    const p = lesGens()[vue.p], suite = c.message(p.prenom, evangiles[c.dateCle(fetes().find(f => f.p === p && !f.anniv).d)]).slice(c.message(p.prenom).length);
-    vue.texte = S.evangile ? vue.texte.trimEnd() + suite : vue.texte.replace(suite, ''); dessiner();
+  if (e.target.id === 'evangile' || e.target.id === 'pub') {
+    S[e.target.id] = e.target.checked; garder();
+    const p = lesGens()[vue.p], x = !vue.anniv && fetes().find(f => f.p === p && !f.anniv);
+    const suite = x ? c.message(p.prenom, evangiles[c.dateCle(x.d)]).slice(c.message(p.prenom).length) : '';
+    let t = vue.texte.replace(PUB, ''); // le lien de l'app reste toujours en dernier
+    if (e.target.id === 'evangile') t = S.evangile ? t.trimEnd() + suite : t.replace(suite, '');
+    vue.texte = LIEN_APP && S.pub ? t.trimEnd() + PUB : t; dessiner();
   }
   if (e.target.id === 'fichier' && e.target.files[0]) {
     try { const o = await e.target.files[0].arrayBuffer(); let t;
