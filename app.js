@@ -1,0 +1,195 @@
+import * as c from './coeur.js';
+
+const $ = s => document.querySelector(s), page = $('#page'), avis = $('#avis');
+const esc = t => String(t ?? '').replace(/[&<>"']/g, x => `&#${x.charCodeAt(0)};`);
+const CLE = 'bonne-fete-1';
+const S = Object.assign({ gens: null, non: {}, date: {}, attente: {}, fait: {}, gros: false, evangile: true }, lire());
+let base, evangiles, vue = { nom: 'accueil' }, filtre = '', annuler = null, minuterie;
+
+function lire() { try { return JSON.parse(localStorage.getItem(CLE)) || {}; } catch { return {}; } }
+function garder() {
+  if (S.gens === null) return; // les exemples ne sont pas enregistrés
+  try { localStorage.setItem(CLE, JSON.stringify(S)); } catch { dire("Attention : ce navigateur n'enregistre pas vos choix."); }
+}
+const trouve = (table, p) => { for (const k of p.cles) if (Object.hasOwn(table, k)) return table[k]; };
+const pose = (table, p, v) => p.cles.forEach(k => { if (v === undefined) delete table[k]; else table[k] = v; });
+const jour = (d, o = {}) => d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', ...o });
+const maj = t => t[0].toUpperCase() + t.slice(1);
+const enClair = mmjj => { const [m, j] = mmjj.split('-').map(Number); return new Date(2028, m - 1, j).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }).replace(/^1 /, '1er '); };
+const de = n => (/^[aeiouyh]/.test(c.cle(n)) ? "d'" : 'de ') + esc(n);
+const quand = n => n === 0 ? "Aujourd'hui" : n === 1 ? 'Demain' : n === -1 ? 'Hier' : n < 0 ? `Il y a ${-n} jours` : n < 7 ? `Dans ${n} jours` : '';
+
+let exemples;
+function lesGens() {
+  if (S.gens) return S.gens;
+  const auj = new Date(), du = n => { const d = new Date(auj); d.setDate(d.getDate() + n); return base.jours[c.jourCle(d)] || []; };
+  const noms = ['Vasseur', 'Delaunay', 'Perrin', 'Morel', 'Garnier', 'Lefort', 'Chevalier', 'Roche'];
+  const pr = [...new Set([du(0)[0], du(1)[0], du(3)[0], du(6).at(-1), 'Raymond', 'Catherine', 'Hugo', 'Monique'].filter(Boolean))];
+  if (exemples) return exemples;
+  exemples = c.ranger(pr.map((p, i) => ({ prenom: p, nom: `${p} ${noms[i]}`, tels: [`06 39 98 10 ${10 + i}`], mails: i % 2 ? [] : [`${c.cle(p)}@exemple.fr`] })));
+  if (du(0)[0]) pose(S.date, exemples[0], c.jourCle(auj));
+  return exemples;
+}
+
+/** Toutes les fêtes à venir ; `question` = il faut d'abord choisir la date. */
+function fetes(auj = new Date()) {
+  const r = [];
+  for (const p of lesGens()) {
+    if (trouve(S.non, p)) continue;
+    const f = c.fetesDe(p.prenom, base), choisie = trouve(S.date, p), jours = Object.keys(f.dates);
+    if (choisie) r.push({ p, d: c.prochaine(choisie, auj) });
+    else if (f.sur && jours.length === 1) r.push({ p, d: c.prochaine(jours[0], auj), saint: f.dates[jours[0]] });
+    else if (f.sur && jours.length) {
+      const d = jours.map(j => c.prochaine(j, auj, 0)).sort((a, b) => a - b)[0];
+      if (trouve(S.attente, p) !== c.dateCle(d)) r.push({ p, d, question: true });
+    }
+  }
+  for (const x of r) { x.n = c.ecart(x.d, auj); x.fait = trouve(S.fait, x.p) === x.d.getFullYear(); }
+  return r.sort((a, b) => a.d - b.d || a.p.nom.localeCompare(b.p.nom));
+}
+const rang = p => lesGens().indexOf(p);
+
+function choixDates(p) {
+  const f = c.fetesDe(p.prenom, base).dates;
+  return `<div class="pile">${Object.keys(f).sort().map(j => `<button data-a="date" data-p="${rang(p)}" data-j="${j}">Le ${enClair(j)}${f[j] ? `, ${esc(f[j])}` : ''}</button>`).join('')}
+  <button data-a="saispas" data-p="${rang(p)}">Je ne sais pas</button></div>`;
+}
+
+function accueil() {
+  const auj = new Date(), tout = fetes(auj), ici = tout.filter(x => x.n === 0), noms = base.jours[c.jourCle(auj)] || [];
+  const fini = tout.filter(x => x.n < 0 && !x.fait && !x.question), suite = tout.filter(x => x.n > 0 && (!x.question || x.n <= 7));
+  const liste = [...fini, ...suite], montre = vue.tout ? liste : liste.slice(0, 6);
+  return `${S.gens ? '' : `<div class="exemple"><p><b>Ces personnes sont des exemples.</b><br>Chargez vos contacts pour voir vos proches.</p><button class="bouton" data-a="aller" data-v="contacts">Charger mes contacts</button></div>`}
+  <section class="haut"><div class="bloc"><div class="mois">${esc(maj(auj.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })))}</div>
+    <div class="semaine">${esc(maj(auj.toLocaleDateString('fr-FR', { weekday: 'long' })))}</div><div class="chiffre">${auj.getDate()}</div>
+    <div class="saints">${noms.length ? 'On fête les<br><b>' + noms.slice(0, 4).map(esc).join(', ') + '</b>' : 'Pas de prénom fêté'}</div></div>
+  <div>${ici.length ? ici.map(x => `<div class="proche">${x.question
+      ? `<h2>Quelle est la fête ${de(x.p.nom)} ?</h2><p>Ce prénom est fêté plusieurs jours dans l'année.</p>${choixDates(x.p)}`
+      : `<h2>C'est la fête ${de(x.p.nom)}</h2>${x.fait ? `<p><b>✓ Fête souhaitée</b></p><button data-a="pasfait" data-p="${rang(x.p)}">Annuler</button>`
+      : `<div class="rang"><button class="plein" data-a="ecrire" data-p="${rang(x.p)}">Lui souhaiter sa fête</button><button data-a="non" data-p="${rang(x.p)}">Ne plus me proposer</button></div>`}`}</div>`).join('')
+    : `<h2>Aucun de vos proches n'est fêté aujourd'hui.</h2>${suite.length ? `<p>La prochaine fête : ${esc(suite[0].p.prenom)}, ${esc(jour(suite[0].d))}.</p>` : ''}`}</div></section>
+  <section class="bande"><h2>Les prochaines fêtes</h2>${liste.length ? `<ul class="liste">${montre.map(x => `<li><div><span class="quand">${[quand(x.n), jour(x.d)].filter(Boolean).map((t, i) => esc(i ? t : maj(t))).join(', ')}</span><h3>${esc(x.p.nom)}</h3>${x.saint ? `<span class="petit">${esc(x.saint)}</span>` : ''}</div>${x.question ? `<div class="large"><p>${esc(x.p.prenom)} est fêté plusieurs jours. Quelle est sa fête ?</p>${choixDates(x.p)}</div>`
+      : x.fait ? `<span class="fait">✓ Fête souhaitée</span>` : `<button data-a="ecrire" data-p="${rang(x.p)}">${x.n < 0 ? 'Souhaiter en retard' : 'Préparer le message'}</button>`}</li>`).join('')}</ul>
+    ${liste.length > montre.length ? `<button data-a="tout">Voir toute l'année (${liste.length})</button>` : ''}` : `<p>Aucun prénom fêté dans vos contacts pour l'instant.</p>`}</section>
+  <section class="bande teinte"><div class="rang"><button class="plein" data-a="aller" data-v="contacts">Mes contacts</button></div>
+    <p style="margin:1rem 0 0">Prénoms du jour : <a href="https://nominis.cef.fr" target="_blank" rel="noopener">nominis.cef.fr</a></p></section>`;
+}
+
+function ecrire() {
+  const p = lesGens()[vue.p], x = fetes().find(f => f.p === p), ref = x && evangiles[c.dateCle(x.d)];
+  if (vue.texte === undefined) vue.texte = c.message(p.prenom, S.evangile ? ref : '');
+  const tel = p.tels[vue.t || 0];
+  return `<section class="bande"><button data-a="aller" data-v="accueil">← Retour</button><h2 style="margin-top:1.2rem">Souhaiter sa fête à ${esc(p.nom)}</h2>
+  <div class="message"><div><label for="texte">1. Relisez le message. Vous pouvez le changer.</label><textarea id="texte">${esc(vue.texte)}</textarea>
+    ${ref ? `<label class="coche"><input type="checkbox" id="evangile" ${S.evangile ? 'checked' : ''}> Ajouter l'évangile du jour</label>` : ''}</div>
+  <div class="pile"><label style="margin:0" for="${p.tels.length > 1 ? 'numero' : 'texte'}">2. Choisissez comment l'envoyer.</label>
+    ${p.tels.length > 1 ? `<select id="numero">${p.tels.map((n, i) => `<option value="${i}" ${i == (vue.t || 0) ? 'selected' : ''}>${esc(c.lisible(n))}</option>`).join('')}</select>` : ''}
+    <div class="pile" id="envois"></div>
+    ${tel ? `<span class="petit">Téléphone : ${esc(c.lisible(tel))}</span>` : `<span class="petit">Pas de numéro de téléphone utilisable pour cette personne.</span>`}
+    ${p.mails[0] ? `<span class="petit" style="overflow-wrap:anywhere">E-mail : ${esc(p.mails[0])}</span>` : ''}</div></div></section>
+  <section class="bande teinte"><h2>3. C'est fait ?</h2><p>L'application ne peut pas savoir si le message est parti. Dites-le ici, elle ne vous le proposera plus cette année.</p>
+    <div class="rang"><button class="plein" data-a="fait" data-p="${vue.p}">Oui, c'est fait</button><button data-a="non" data-p="${vue.p}">Ne plus me proposer cette personne</button></div></section>`;
+}
+// Les liens suivent le texte pendant la frappe, sans redessiner la zone de saisie.
+function envois() {
+  const z = $('#envois'); if (!z) return;
+  const p = lesGens()[vue.p], n = p.tels[vue.t || 0], t = encodeURIComponent(vue.texte), l = [];
+  const fixe = n && /^33[1-589]/.test(n);
+  if (n && !fixe) l.push([`https://wa.me/${n}?text=${t}`, 'Envoyer par WhatsApp'], [`sms:+${n}?&body=${t}`, 'Envoyer par SMS']);
+  if (p.mails[0]) l.push([`mailto:${encodeURIComponent(p.mails[0]).replace('%40', '@')}?subject=${encodeURIComponent('Bonne fête !')}&body=${t.replace(/%0A/g, '%0D%0A')}`, 'Envoyer par e-mail']);
+  if (n) l.push([`tel:+${n}`, 'Appeler']);
+  z.innerHTML = l.map(([h, x], i) => `<a class="bouton ${i ? '' : 'plein'}" href="${esc(h)}" target="_blank" rel="noopener">${x}</a>`).join('') + `<button data-a="copier">Copier le message</button>`;
+}
+
+const peutChoisir = () => { try { return 'contacts' in navigator && window.top === window; } catch { return false; } };
+function contacts() {
+  const g = lesGens(), f = c.cle(filtre), r = g.filter(p => c.cle(p.nom).includes(f)).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+  return `<section class="bande"><button data-a="aller" data-v="accueil">← Retour</button><h2 style="margin-top:1.2rem">Mes contacts</h2>
+  <p>Vos contacts restent sur cet appareil. Ils ne sont envoyés à personne.</p>
+  <div class="pile">${peutChoisir() ? `<button class="plein" data-a="telephone">Choisir dans mon téléphone</button>` : ''}
+    <label style="margin:0;position:relative"><input type="file" id="fichier" accept=".vcf,.csv,text/vcard,text/x-vcard,text/csv"><span class="bouton ${peutChoisir() ? '' : 'plein'}" style="width:100%">${S.gens ? 'Recharger mon fichier de contacts' : 'Charger mon fichier de contacts'}</span></label></div>
+  <div style="margin-top:1.2rem"><details><summary>Trouver ce fichier sur Android</summary><p>Ouvrez l'application Contacts, puis « Organiser » (ou « Corriger et gérer »), et « Exporter vers un fichier ». Le fichier se range dans Téléchargements.</p></details>
+  <details><summary>Trouver ce fichier sur iPhone</summary><p>Ouvrez Contacts, touchez « Listes » en haut à gauche, gardez le doigt appuyé sur « Tous les contacts », puis « Exporter » et « Enregistrer dans Fichiers ».</p></details></div></section>
+  <section class="bande teinte"><h2>${S.gens ? `${g.length} ${g.length > 1 ? 'personnes' : 'personne'}` : 'Les exemples'}</h2><label for="cherche">Chercher un nom</label><input type="search" id="cherche" value="${esc(filtre)}" autocomplete="off">
+  <ul class="liste" style="margin-top:1.2rem">${r.slice(0, 60).map(p => {
+    const x = c.fetesDe(p.prenom, base), j = trouve(S.date, p) || (Object.keys(x.dates).length === 1 && Object.keys(x.dates)[0]), k = rang(p), non = trouve(S.non, p), des = Object.keys(x.dates).length;
+    return `<li><div><h3>${esc(p.nom)}</h3><span class="petit">${non ? 'Ne plus proposer' : j ? `Fête le ${enClair(j)}` : des ? 'Plusieurs dates possibles' : 'Pas de fête trouvée pour ce prénom'}</span></div>${vue.choix === k ? `<div class="large">${choixDates(p)}</div>`
+      : non ? `<button data-a="oui" data-p="${k}">Proposer à nouveau</button>` : des > 1 ? `<button data-a="choisir" data-p="${k}">${j ? 'Changer la date' : 'Choisir sa fête'}</button>` : des ? `<button data-a="non" data-p="${k}">Ne plus proposer</button>` : ''}</li>`; }).join('') || '<li>Personne ne porte ce nom.</li>'}</ul>
+  ${r.length > 60 ? `<p>Les 60 premiers sont affichés. Écrivez un nom pour trouver les autres.</p>` : ''}
+  ${S.gens ? (vue.efface ? `<h3 style="margin:1rem 0">Effacer tous les contacts et vos choix ?</h3><div class="rang"><button class="plein" data-a="effacer">Oui, tout effacer</button><button data-a="garder">Non, garder</button></div>` : `<button data-a="demande">Tout effacer de cet appareil</button>`) : ''}</section>`;
+}
+
+function dessiner(haut) {
+  page.innerHTML = { accueil, ecrire, contacts }[vue.nom]();
+  envois();
+  document.documentElement.classList.toggle('gros', S.gros);
+  $('#taille').textContent = S.gros ? 'Texte normal' : 'Texte plus gros';
+  if (haut) { avis.textContent = ''; scrollTo(0, 0); page.focus({ preventScroll: true }); }
+}
+function dire(t, defaire) {
+  clearTimeout(minuterie); annuler = defaire || null; avis.textContent = '';
+  const s = document.createElement('span'); s.textContent = t; avis.append(s);
+  const b = document.createElement('button'); b.textContent = defaire ? 'Annuler' : 'Fermer'; b.dataset.a = defaire ? 'annuler' : 'fermer'; avis.append(b);
+  minuterie = setTimeout(() => { avis.textContent = ''; }, 15000);
+}
+function charger(gens) {
+  if (!gens.length) return dire("Je n'ai trouvé aucun contact dans ce fichier. Il doit se terminer par .vcf ou .csv.");
+  if (!S.gens) Object.assign(S, { non: {}, date: {}, attente: {}, fait: {} }); // on oublie les choix faits sur les exemples
+  S.gens = gens; filtre = ''; vue = { nom: 'accueil' }; garder(); dessiner(true);
+  const n = new Set(fetes().map(x => x.p)).size;
+  dire(`${gens.length} contacts chargés, dont ${n} avec une fête.`);
+}
+
+const actions = {
+  aller: b => { vue = { nom: b.dataset.v }; dessiner(true); },
+  tout: () => { vue.tout = true; dessiner(); },
+  ecrire: (b, p) => { vue = { nom: 'ecrire', p: rang(p) }; dessiner(true); },
+  fait: (b, p) => { const x = fetes().find(f => f.p === p), a = (x ? x.d : new Date()).getFullYear(), avant = trouve(S.fait, p);
+    pose(S.fait, p, a); garder(); vue = { nom: 'accueil' }; dessiner(true); dire(`C'est noté pour ${p.prenom}.`, () => pose(S.fait, p, avant)); },
+  pasfait: (b, p) => { pose(S.fait, p); garder(); dessiner(); },
+  non: (b, p) => { pose(S.non, p, 1); garder(); if (vue.nom === 'ecrire') vue = { nom: 'accueil' }; dessiner(); dire(`${p.nom} ne sera plus proposé.`, () => pose(S.non, p)); },
+  oui: (b, p) => { pose(S.non, p); garder(); dessiner(); },
+  choisir: (b, p) => { vue.choix = rang(p); dessiner(); },
+  date: (b, p) => { const avant = trouve(S.date, p); pose(S.date, p, b.dataset.j); delete vue.choix; garder(); dessiner(); dire(`Fête de ${p.prenom} : le ${enClair(b.dataset.j)}.`, () => pose(S.date, p, avant)); },
+  saispas: (b, p) => { const x = fetes().find(f => f.p === p && f.question); if (x) pose(S.attente, p, c.dateCle(x.d)); delete vue.choix; garder(); dessiner(); dire('Vous pourrez choisir plus tard dans « Mes contacts ».'); },
+  copier: async () => { try { await navigator.clipboard.writeText(vue.texte); dire('Message copié. Collez-le où vous voulez.'); } catch { $('#texte').select(); dire('Le message est sélectionné. Choisissez « Copier ».'); } },
+  telephone: async () => { try { const r = await navigator.contacts.select(['name', 'tel', 'email'], { multiple: true });
+    if (r.length) charger(c.ranger([...(S.gens || []), ...r.map(x => ({ prenom: '', nom: x.name?.[0] || '', tels: x.tel || [], mails: x.email || [] }))])); } catch { dire("Le téléphone n'a pas ouvert les contacts. Essayez avec un fichier."); } },
+  demande: () => { vue.efface = true; dessiner(); }, garder: () => { vue.efface = false; dessiner(); },
+  effacer: () => { try { localStorage.removeItem(CLE); } catch {} Object.assign(S, { gens: null, non: {}, date: {}, attente: {}, fait: {} }); exemples = null; vue = { nom: 'accueil' }; dessiner(true); dire('Tout est effacé de cet appareil.'); },
+  annuler: () => { annuler?.(); avis.textContent = ''; garder(); dessiner(); }, fermer: () => { avis.textContent = ''; },
+};
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-a]'); if (b) actions[b.dataset.a](b, lesGens()[b.dataset.p]);
+});
+$('#taille').addEventListener('click', () => { S.gros = !S.gros; garder(); dessiner(); });
+document.addEventListener('input', e => {
+  if (e.target.id === 'texte') { vue.texte = e.target.value; vue.modifie = true; envois(); }
+  if (e.target.id === 'cherche') { filtre = e.target.value; const q = e.target.selectionStart; dessiner(); const i = $('#cherche'); i.focus(); i.setSelectionRange(q, q); }
+});
+document.addEventListener('change', async e => {
+  if (e.target.id === 'numero') { vue.t = +e.target.value; dessiner(); }
+  if (e.target.id === 'evangile') {
+    S.evangile = e.target.checked; garder();
+    const p = lesGens()[vue.p], suite = c.message(p.prenom, evangiles[c.dateCle(fetes().find(f => f.p === p).d)]).slice(c.message(p.prenom).length);
+    vue.texte = S.evangile ? vue.texte.trimEnd() + suite : vue.texte.replace(suite, ''); dessiner();
+  }
+  if (e.target.id === 'fichier' && e.target.files[0]) {
+    try { const o = await e.target.files[0].arrayBuffer(); let t;
+      try { t = new TextDecoder('utf-8', { fatal: true }).decode(o); } catch { t = new TextDecoder('windows-1252').decode(o); }
+      charger(c.lireFichier(t)); } catch { dire("Ce fichier n'a pas pu être lu."); }
+  }
+});
+let vuLe = c.dateCle(new Date());
+document.addEventListener('visibilitychange', () => { const j = c.dateCle(new Date()); if (!document.hidden && j !== vuLe) { vuLe = j; if (vue.nom === 'accueil') dessiner(); } });
+
+const json = f => fetch(f).then(r => { if (!r.ok) throw r.status; return r.json(); });
+async function demarrer(d) {
+  if (d?.vue) vue = d.vue;
+  try { [base, evangiles] = await Promise.all([json('data/prenoms.json'), json('data/evangiles.json').catch(() => ({}))]); dessiner(); }
+  catch { page.innerHTML = `<p class="attente">Le calendrier ne s'est pas ouvert. Vérifiez votre connexion, puis rechargez la page.</p>`; }
+}
+const chaud = window.claude?.hot;
+chaud?.snapshot?.(() => ({ vue }));
+if (chaud?.ready) chaud.ready(demarrer); else demarrer(chaud?.data);
+if (window.top === window && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

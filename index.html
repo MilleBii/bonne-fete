@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Bonne fête</title>
+<meta name="claude:search" content="Application en français pour souhaiter leur fête à ses proches. On charge son fichier de contacts, un éphéméride en gros caractères montre qui est fêté aujourd'hui et bientôt, et le message part par WhatsApp, SMS ou e-mail. Grands boutons bleus écrits en toutes lettres. Autres noms : calendrier des saints, fête des prénoms.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1746d1">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><h1>Bonne fête</h1><button id="taille" type="button">Texte plus gros</button></header>
+<main id="page" tabindex="-1"><p class="attente">Ouverture du calendrier…</p></main>
+<div id="avis" role="status" aria-live="polite"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
