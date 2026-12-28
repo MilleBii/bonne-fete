@@ -45,6 +45,9 @@ final class MiseAJour {
         return v.optInt("code") > code(c) ? v : null;
     }
 
+    /** Après un envoi, GitHub sert l'ancien fichier pendant quelques minutes à côté du nouveau numéro. */
+    static final class PasEncore extends IOException { PasEncore() { super("empreinte différente"); } }
+
     static File fichier(Context c) { return new File(c.getCacheDir(), "bonne-fete.apk"); }
 
     /** Télécharge l'application et vérifie son empreinte. Android vérifie ensuite qu'elle porte la même signature que celle installée. */
@@ -56,7 +59,7 @@ final class MiseAJour {
         try (OutputStream o = new java.security.DigestOutputStream(new FileOutputStream(f), d)) { lire("bonne-fete.apk", o, TAILLE_MAX, avancement); }
         StringBuilder s = new StringBuilder();
         for (byte b : d.digest()) s.append(String.format("%02x", b));
-        if (!s.toString().equals(v.getString("sha256"))) { f.delete(); throw new IOException("empreinte différente"); }
+        if (!s.toString().equals(v.getString("sha256"))) { f.delete(); throw new PasEncore(); }
     }
 
     private static void lire(String nom, OutputStream o, int max, IntConsumer avancement) throws IOException {

@@ -59,7 +59,7 @@ public class MiseAJourTest {
     }
     @Test public void fichierAbime() throws Exception {
         version(9999, new byte[]{1});
-        try { MiseAJour.telecharger(c, null); fail(); } catch (IOException attendu) { }
+        try { MiseAJour.telecharger(c, null); fail(); } catch (MiseAJour.PasEncore attendu) { }
         assertFalse(MiseAJour.fichier(c).exists());
     }
 }

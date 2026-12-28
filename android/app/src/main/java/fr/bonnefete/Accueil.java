@@ -114,6 +114,7 @@ public class Accueil extends Activity {
                         js("majEtat('installe')");
                     } catch (ActivityNotFoundException e) { js("majEtat('erreur')"); }
                 });
+            } catch (MiseAJour.PasEncore e) { js("majEtat('patience')");
             } catch (Exception e) { js("majEtat('erreur')"); }
         });
     }

@@ -142,7 +142,7 @@ function saint() {
   <section class="bande teinte"><h2>Ou choisissez la date</h2><div class="pile"><select id="jour" aria-label="Jour"><option value="">Jour</option>${Array.from({ length: 31 }, (_, i) => `<option value="${deux(i + 1)}">${i + 1}</option>`).join('')}</select><select id="mois" aria-label="Mois"><option value="">Mois</option>${Array.from({ length: 12 }, (_, i) => `<option value="${deux(i + 1)}">${new Date(2028, i, 1).toLocaleDateString('fr-FR', { month: 'long' })}</option>`).join('')}</select><button class="plein" data-a="datelibre" data-p="${vue.p}">Enregistrer cette date</button></div></section>`;
 }
 
-// ---- Mise à jour (application Android) : { info, etat }, etat valant 'accord', un pourcentage, 'installe', 'refus', 'erreur' ou 'introuvable'
+// ---- Mise à jour (application Android) : { info, etat }, etat valant 'accord', un pourcentage, 'installe', 'refus', 'patience', 'erreur' ou 'introuvable'
 let neuve = {};
 const libre = () => ['accueil', 'contacts'].includes(vue.nom) && !document.activeElement?.matches('input,select') && vue.nait === undefined;
 window.majTrouvee = (info, demande) => { neuve = info && info.code === neuve.info?.code ? neuve : { info }; if (demande && !info) dire('Vous avez la dernière version.'); if (libre()) dessiner(); };
@@ -155,6 +155,7 @@ function bandeau() {
     : etat === 'accord' ? "Autorisez « Bonne fête » dans l'écran qui s'ouvre, puis revenez ici."
     : etat === 'installe' ? 'Touchez « Mettre à jour » dans la fenêtre du téléphone.'
     : etat === 'refus' ? "Il faut autoriser « Bonne fête » à installer sa nouvelle version."
+    : etat === 'patience' ? 'Elle est en train d\'arriver. Réessayez dans cinq minutes.'
     : etat === 'erreur' ? "Le téléchargement n'a pas marché. Vérifiez la connexion à Internet."
     : `${esc(info.notes)} Vos choix sont gardés.`}</p>${typeof etat === 'number' ? '' : bouton(etat === undefined ? 'Mettre à jour' : 'Réessayer')}</div>`;
 }
