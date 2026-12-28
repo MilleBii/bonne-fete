@@ -29,7 +29,7 @@ cd android
 .\gradlew.bat installDebug
 ```
 
-`android/` n'est qu'une enveloppe : elle embarque les mêmes écrans et leur donne les contacts. Pour une version à distribuer : `.\gradlew.bat assembleRelease`, avec `android/cle.properties` et la clé `.jks`, qui ne sont **pas** dans le dépôt. L'APK se joint à une « release » GitHub sous le nom `bonne-fete.apk` : la page `installer.html` pointe toujours sur la dernière.
+`android/` n'est qu'une enveloppe : elle embarque les mêmes écrans et leur donne les contacts. Pour une version à distribuer : `.\gradlew.bat assembleRelease`, avec `android/cle.properties` et la clé `.jks`, qui ne sont **pas** dans le dépôt. L'APK se copie à la racine sous le nom `bonne-fete.apk` : c'est lui que propose la page `installer.html`, servie par GitHub Pages (branche `main`, dossier `/`).
 
 | Fichier | Rôle |
 | --- | --- |

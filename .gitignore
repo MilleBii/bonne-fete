@@ -8,3 +8,4 @@ android/local.properties
 *.apk
 *.jks
 android/cle.properties
+!/bonne-fete.apk
