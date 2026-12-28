@@ -142,6 +142,22 @@ function saint() {
   <section class="bande teinte"><h2>Ou choisissez la date</h2><div class="pile"><select id="jour" aria-label="Jour"><option value="">Jour</option>${Array.from({ length: 31 }, (_, i) => `<option value="${deux(i + 1)}">${i + 1}</option>`).join('')}</select><select id="mois" aria-label="Mois"><option value="">Mois</option>${Array.from({ length: 12 }, (_, i) => `<option value="${deux(i + 1)}">${new Date(2028, i, 1).toLocaleDateString('fr-FR', { month: 'long' })}</option>`).join('')}</select><button class="plein" data-a="datelibre" data-p="${vue.p}">Enregistrer cette date</button></div></section>`;
 }
 
+// ---- Mise à jour (application Android) : { info, etat }, etat valant 'accord', un pourcentage, 'installe', 'refus', 'erreur' ou 'introuvable'
+let neuve = {};
+const libre = () => ['accueil', 'contacts'].includes(vue.nom) && !document.activeElement?.matches('input,select') && vue.nait === undefined;
+window.majTrouvee = (info, demande) => { neuve = info && info.code === neuve.info?.code ? neuve : { info }; if (demande && !info) dire('Vous avez la dernière version.'); if (libre()) dessiner(); };
+window.majEtat = e => { if (e === 'introuvable') return dire("Je n'ai pas pu vérifier. Êtes-vous connecté à Internet ?"); neuve.etat = e; if (libre()) dessiner(); };
+function bandeau() {
+  const { info, etat } = neuve; if (!info) return '';
+  const bouton = t => `<button class="bouton" data-a="mettreajour">${t}</button>`;
+  return `<div class="exemple neuve"><p><b>${typeof etat === 'number' ? `Téléchargement… ${etat} %` : 'Une nouvelle version est prête.'}</b><br>${
+    typeof etat === 'number' ? 'Android vous demandera ensuite de confirmer.'
+    : etat === 'accord' ? "Autorisez « Bonne fête » dans l'écran qui s'ouvre, puis revenez ici."
+    : etat === 'installe' ? 'Touchez « Mettre à jour » dans la fenêtre du téléphone.'
+    : etat === 'refus' ? "Il faut autoriser « Bonne fête » à installer sa nouvelle version."
+    : etat === 'erreur' ? "Le téléchargement n'a pas marché. Vérifiez la connexion à Internet."
+    : `${esc(info.notes)} Vos choix sont gardés.`}</p>${typeof etat === 'number' ? '' : bouton(etat === undefined ? 'Mettre à jour' : 'Réessayer')}</div>`;
+}
 function accueil() {
   if (tel && acces !== 'ok' && !(S.gens || []).length) return acces === 'lecture' ? `<p class="attente">Lecture de vos contacts…</p>`
     : `<section class="bande"><h2>Je n'ai pas accès à vos contacts.</h2><p>L'application en a besoin pour trouver qui est fêté. Ils restent sur ce téléphone.</p><div class="pile"><button class="plein" data-a="autoriser">Autoriser</button></div></section>`;
@@ -150,7 +166,7 @@ function accueil() {
   const tout = fetes(auj), ici = fetes(page).filter(x => x.n === 0), noms = base.jours[c.jourCle(page)] || [];
   const fini = tout.filter(x => x.n < 0 && !x.fait), suite = tout.filter(x => x.n > 0);
   const liste = [...fini, ...suite], montre = vue.tout ? liste : liste.slice(0, 6);
-  return `${S.gens ? '' : `<div class="exemple"><p><b>Ces personnes sont des exemples.</b><br>Dans l'application Android, vos contacts arrivent tout seuls.</p><button class="bouton" data-a="aller" data-v="contacts">Ajouter mes proches</button></div>`}
+  return `${bandeau()}${S.gens ? '' : `<div class="exemple"><p><b>Ces personnes sont des exemples.</b><br>Dans l'application Android, vos contacts arrivent tout seuls.</p><button class="bouton" data-a="aller" data-v="contacts">Ajouter mes proches</button></div>`}
   <section class="haut"><div class="ephemeride"><div class="bloc"><div class="mois">${esc(maj(page.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })))}</div>
     <div class="semaine">${esc(maj(page.toLocaleDateString('fr-FR', { weekday: 'long' })))}</div><div class="chiffre">${page.getDate()}</div>
     <div class="saints">${noms.length ? 'On fête les<b>' + noms.slice(0, 4).map(n => `<a href="${nominis(page, n)}" target="_blank" rel="noopener">${esc(n)}</a>`).join('') + '</b>' : 'Pas de prénom fêté'}</div></div>
@@ -245,7 +261,7 @@ function contacts() {
     <div><label for="tel">Son numéro de téléphone</label><input id="tel" type="tel" value="${esc(vue.tel)}"></div><button class="plein">Ajouter</button></form></details>
   ${tel ? '' : `<details><summary>J'ai un fichier de contacts</summary>${peutChoisir() ? `<button data-a="telephone">Choisir dans mon téléphone</button>` : ''}<label style="position:relative"><input type="file" id="fichier" accept=".vcf,.csv,text/vcard,text/x-vcard,text/csv"><span class="bouton">Ouvrir le fichier (.vcf ou .csv)</span></label></details>`}
   ${tel?.rappels ? tel.rappels() ? '<p>Le téléphone vous prévient à 9 heures les jours de fête et d\'anniversaire.</p>' : '<p>Les rappels sont désactivés.</p><button data-a="activer">Activer les rappels</button>' : ''}
-  ${tel?.noter ? '<p>Vos choix sont aussi notés dans le carnet du téléphone, avec des étiquettes « Bonne fête ». Vous les retrouverez si vous réinstallez l\'application.</p>' : ''}<p class="petit">L'application n'envoie vos contacts nulle part.<br>Prénoms et saints : <a href="https://nominis.cef.fr" target="_blank" rel="noopener">nominis.cef.fr</a></p>
+  ${tel?.noter ? '<p>Vos choix sont aussi notés dans le carnet du téléphone, avec des étiquettes « Bonne fête ». Vous les retrouverez si vous réinstallez l\'application.</p>' : ''}${tel?.version ? `<h3 style="margin:1rem 0 .4rem">Version ${esc(tel.version())}</h3>${neuve.info ? bandeau() : '<button data-a="chercher">Chercher une mise à jour</button>'}` : ''}<p class="petit" style="margin-top:1rem">L'application n'envoie vos contacts nulle part.${tel?.version ? ' Elle va sur Internet seulement pour chercher sa mise à jour.' : ''}<br>Prénoms et saints : <a href="https://nominis.cef.fr" target="_blank" rel="noopener">nominis.cef.fr</a></p>
   ${S.gens ? (vue.efface ? `<h3 style="margin:1rem 0">Effacer tous vos choix ?</h3><div class="rang"><button class="plein" data-a="effacer">Oui, tout effacer</button><button data-a="garder">Non, garder</button></div>` : `<button data-a="demande">Tout effacer de cet appareil</button>`) : ''}</section>`;
 }
 
@@ -316,6 +332,8 @@ document.addEventListener('submit', e => {
 });
 
 const actions = {
+  mettreajour: () => { neuve.etat = 'accord'; dessiner(); tel.mettreAJour(); },
+  chercher: () => { dire('Je regarde…'); tel.chercherMiseAJour(true); },
   autoriser: () => tel.autoriser(),
   activer: () => tel.activerRappels(),
   onglet: b => { vue = { nom: 'contacts', onglet: b.dataset.s }; filtre = ''; dessiner(); },
@@ -381,7 +399,7 @@ document.addEventListener('visibilitychange', () => { const j = c.dateCle(new Da
 const json = f => fetch(f).then(r => { if (!r.ok) throw r.status; return r.json(); });
 async function demarrer(d) {
   if (d?.vue) vue = d.vue;
-  try { [base, evangiles] = await Promise.all([json('data/prenoms.json'), json('data/evangiles.json').catch(() => ({}))]); dessiner(); tel?.lire(); }
+  try { [base, evangiles] = await Promise.all([json('data/prenoms.json'), json('data/evangiles.json').catch(() => ({}))]); dessiner(); tel?.lire(); tel?.chercherMiseAJour?.(false); }
   catch { page.innerHTML = `<p class="attente">Le calendrier ne s'est pas ouvert. Vérifiez votre connexion, puis rechargez la page.</p>`; }
 }
 const chaud = window.claude?.hot;

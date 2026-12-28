@@ -9,7 +9,7 @@ Souhaiter leur fête et leur anniversaire à ses proches. Pensé pour des person
 - Le téléphone prévient à 9 h les jours de fête ou d'anniversaire (notification et pastille), même application fermée. La liste est recalculée à chaque ouverture.
 - Le message est prêt, modifiable, et part par WhatsApp, SMS ou e-mail.
 
-**Vie privée** : les contacts et les choix restent dans le navigateur (`localStorage`). Rien n'est envoyé à un serveur. Sur Android, les choix (proche, travail, saint, anniversaire) sont aussi notés dans le carnet, dans des groupes et des dates nommés « Bonne fête… », pour survivre à une réinstallation ; si le contact est dans un compte Google, Google les synchronise comme le reste du carnet. L'application ne modifie que ces étiquettes (`Etiquettes.java`), et « Tout effacer » les retire. L'application Android n'a même pas la permission d'accéder à Internet.
+**Vie privée** : les contacts et les choix restent dans le navigateur (`localStorage`). Rien n'est envoyé à un serveur. Sur Android, les choix (proche, travail, saint, anniversaire) sont aussi notés dans le carnet, dans des groupes et des dates nommés « Bonne fête… », pour survivre à une réinstallation ; si le contact est dans un compte Google, Google les synchronise comme le reste du carnet. L'application ne modifie que ces étiquettes (`Etiquettes.java`), et « Tout effacer » les retire. L'application Android n'utilise Internet que dans `MiseAJour.java` : elle lit `version.json` sur GitHub une fois par jour, sans rien envoyer, et propose la nouvelle version. Ses écrans n'ont pas accès au réseau.
 
 ## Lancer
 
@@ -29,7 +29,7 @@ cd android
 .\gradlew.bat installDebug
 ```
 
-`android/` n'est qu'une enveloppe : elle embarque les mêmes écrans et leur donne les contacts. Pour une version à distribuer : `.\gradlew.bat assembleRelease`, avec `android/cle.properties` et la clé `.jks`, qui ne sont **pas** dans le dépôt. L'APK se copie à la racine sous le nom `bonne-fete.apk` : c'est lui que propose la page `installer.html`, servie par GitHub Pages (branche `main`, dossier `/`).
+`android/` n'est qu'une enveloppe : elle embarque les mêmes écrans et leur donne les contacts. Pour une version à distribuer : `.\gradlew.bat assembleRelease`, avec `android/cle.properties` et la clé `.jks`, qui ne sont **pas** dans le dépôt. Puis `python tools/publier.py "Ce qui change."`, un commit et un push : les applications installées proposent alors la mise à jour. L'APK est à la racine sous le nom `bonne-fete.apk` : c'est lui que propose la page `installer.html`, servie par GitHub Pages (branche `main`, dossier `/`).
 
 | Fichier | Rôle |
 | --- | --- |
@@ -42,4 +42,4 @@ cd android
 
 - **Nominis** : la liste des prénoms, dates et noms de saints vient de nominis.cef.fr ; les notices restent sur leur site, vers lequel chaque prénom renvoie.
 - **Évangiles** : les références s'arrêtent au 30 octobre 2027. Au-delà, le message part sans évangile.
-- **Play Store** : remplir la déclaration sur l'accès aux contacts et une page de confidentialité.
+- **Play Store** : retirer `MiseAJour.java`, `Paquet.java` et les permissions `INTERNET` et `REQUEST_INSTALL_PACKAGES` (le Store interdit aux applications de se mettre à jour elles-mêmes) ; remplir la déclaration sur l'accès aux contacts et une page de confidentialité.

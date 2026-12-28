@@ -28,9 +28,10 @@ import org.json.JSONArray;
 public class Accueil extends Activity {
     private static final String HOTE = "bonnefete.invalid";
     private WebView vue;
-    private boolean prete, demande, demandeEcrire;
+    private boolean prete, demande, demandeEcrire, attendAccord;
     /** Lectures et écritures du carnet passent l'une après l'autre. */
     private final ExecutorService fil = Executors.newSingleThreadExecutor();
+    private final ExecutorService reseau = Executors.newSingleThreadExecutor();
     private static final String[] CONTACTS = {Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS};
 
     @Override protected void onCreate(Bundle etat) {
@@ -43,7 +44,8 @@ public class Accueil extends Activity {
         vue.addJavascriptInterface(new Pont(), "Telephone");
         vue.setWebViewClient(new WebViewClient() {
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
-                return HOTE.equals(r.getUrl().getHost()) ? fichier(r.getUrl().getPath()) : null;
+                return HOTE.equals(r.getUrl().getHost()) ? fichier(r.getUrl().getPath())
+                    : new WebResourceResponse("text/plain", "utf-8", 403, "Interdit", null, null); // les écrans n'ont pas accès au réseau
             }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 if (HOTE.equals(r.getUrl().getHost())) return false;
@@ -100,6 +102,22 @@ public class Accueil extends Activity {
         });
     }
 
+    private void js(String s) { runOnUiThread(() -> vue.evaluateJavascript(s, null)); }
+
+    private void installer() {
+        reseau.execute(() -> {
+            try {
+                MiseAJour.telecharger(this, p -> js("majEtat(" + p + ")"));
+                runOnUiThread(() -> {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(Paquet.ADRESSE, Paquet.TYPE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
+                        js("majEtat('installe')");
+                    } catch (ActivityNotFoundException e) { js("majEtat('erreur')"); }
+                });
+            } catch (Exception e) { js("majEtat('erreur')"); }
+        });
+    }
+
     private boolean peutEcrire() { return checkSelfPermission(Manifest.permission.WRITE_CONTACTS) == PackageManager.PERMISSION_GRANTED; }
 
     private interface Ecriture { void faire() throws Exception; }
@@ -116,6 +134,23 @@ public class Accueil extends Activity {
     }
 
     private class Pont {
+        @JavascriptInterface public String version() {
+            try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (PackageManager.NameNotFoundException e) { return ""; }
+        }
+        @JavascriptInterface public void chercherMiseAJour(boolean demande) {
+            reseau.execute(() -> {
+                try { js("majTrouvee(" + MiseAJour.nouvelle(Accueil.this, demande) + "," + demande + ")"); }
+                catch (Exception e) { if (demande) js("majEtat('introuvable')"); }
+            });
+        }
+        /** Android veut d'abord que la personne autorise l'application à en installer une : on reprend à son retour. */
+        @JavascriptInterface public void mettreAJour() {
+            runOnUiThread(() -> {
+                if (getPackageManager().canRequestPackageInstalls()) { installer(); return; }
+                attendAccord = true;
+                startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())));
+            });
+        }
         /** Garde les choix dans le carnet. Sans autorisation, ils restent dans l'application et seront proposés à nouveau. */
         @JavascriptInterface public void noter(String liste) {
             runOnUiThread(() -> {
@@ -157,7 +192,14 @@ public class Accueil extends Activity {
     }
 
     /** Un contact ajouté dans le téléphone apparaît au retour dans l'application. */
-    @Override protected void onRestart() { super.onRestart(); if (prete && permis()) envoyer(); }
+    @Override protected void onRestart() {
+        super.onRestart();
+        if (prete && permis()) envoyer();
+        if (attendAccord) {
+            attendAccord = false;
+            if (getPackageManager().canRequestPackageInstalls()) installer(); else js("majEtat('refus')");
+        } else if (prete) js("Telephone.chercherMiseAJour(false)");
+    }
 
     /** Ouverture par la notification : on revient au calendrier du jour. */
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); if (i.getBooleanExtra("rappel", false)) vue.evaluateJavascript("window.retour && retour()", null); }
