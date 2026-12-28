@@ -3,7 +3,7 @@
 Souhaiter leur fête et leur anniversaire à ses proches. Pensé pour des personnes âgées : gros caractères, boutons écrits en toutes lettres, une question à la fois.
 
 - L'application Android lit le carnet du téléphone toute seule, à chaque ouverture (une seule question d'Android : « Autoriser »).
-- Elle sépare les proches du travail (favoris, groupes, société, adresse e-mail, métier dans le nom) et demande seulement quand elle ne sait pas. Tout classement se change.
+- Elle sépare les proches du travail (favoris, groupes, société, adresse e-mail, métier dans le nom) et demande quand elle ne sait pas. En attendant, un contact non trié est affiché : seul le travail est caché. Tout classement se change.
 - L'éphéméride montre qui est fêté, et se feuillette jour par jour. Une vue du mois montre tous les jours où il y a quelqu’un à fêter.
 - Quand un prénom a plusieurs saints, la date la plus courante est retenue (`tools/dates-usuelles.txt`) et se change dans « Mes contacts ».
 - Le téléphone prévient à 9 h les jours de fête ou d'anniversaire (notification et pastille), même application fermée. La liste est recalculée à chaque ouverture.
